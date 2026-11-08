@@ -1,0 +1,39 @@
+name: Format
+
+# Runs `cargo fmt` and pushes the result back to the branch.
+# Drag and drop: nothing here names a repo or a branch.
+# Needs a Cargo.toml in the repo root, and one repo secret, PAGES_TOKEN, a token with repository write access.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  format:
+    runs-on: codeberg-medium
+    container:
+      image: rust:1
+    steps:
+      # the rust image has no node, which actions/checkout needs
+      - run: git clone --depth 1 --branch "${GITHUB_REF_NAME}" "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" .
+
+      - run: rustup component add rustfmt
+
+      - name: Format
+        run: cargo fmt --all
+
+      - name: Push the changes
+        env:
+          TOKEN: ${{ secrets.FORMATTER }}
+        run: |
+          if git diff --quiet; then
+            echo "already formatted"
+            exit 0
+          fi
+          test -n "$TOKEN" || { echo "secret FORMATTER is empty or missing"; exit 1; }
+          git config user.name "astrojr0 bot"
+          git config user.email "astrojr0@noreply.codeberg.org"
+          git commit -am "style: formatted (im not a clanker)"
+          git push "https://${GITHUB_REPOSITORY_OWNER}:${TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+          
