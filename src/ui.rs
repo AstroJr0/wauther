@@ -1,3 +1,5 @@
+#![allow(deprecated)]
+
 use std::collections::HashMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -331,7 +333,8 @@ fn sentence(text: &str) -> String {
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = &ui.ctx().clone();
         let time = ctx.input(|i| i.time);
         let items = self.items();
         let mut actions = Vec::new();
@@ -344,7 +347,7 @@ impl eframe::App for App {
 
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(SURFACE))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 self.header(ui);
                 self.list(ui, &items, &mut actions);
             });
@@ -378,7 +381,7 @@ impl App {
     }
 
     fn keys(&mut self, ctx: &egui::Context, items: &[Item], actions: &mut Vec<Action>) {
-        let typing = ctx.wants_keyboard_input();
+        let typing = ctx.egui_wants_keyboard_input();
         let key = |k: Key| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));
 
         if key(Key::Escape) && self.menu.take().is_none() {
@@ -694,7 +697,7 @@ impl App {
             return;
         }
         let eased = 1.0 - (1.0 - t).powi(3);
-        let screen = ctx.screen_rect();
+        let screen = ctx.content_rect();
         let top = -SHEET_H * (1.0 - eased);
         let full = Rect::from_min_size(pos2(screen.left(), top), vec2(screen.width(), SHEET_H));
 
@@ -1012,7 +1015,7 @@ struct RowCtx {
 }
 
 fn open_menu(name: String, x: f32, slot: Rect, ctx: &egui::Context) -> Menu {
-    let screen = ctx.screen_rect();
+    let screen = ctx.content_rect();
     let x = x.clamp(screen.left() + 90.0, screen.right() - 90.0);
     let up = slot.top() > 110.0;
     let y = if up { slot.top() } else { slot.bottom() };
