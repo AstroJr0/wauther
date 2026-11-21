@@ -1,11 +1,11 @@
-# WAUTHER v2 ( under construction, rebuilding the UI using QT through `qt_bridge`)
+# WAUTHER v2 ( under construction, rebuilding the UI using `egui`)
 
 > A project made for fun. There might be other TOTP generators out there but if you're using mine, huge thank you!
 
 This is the remastered version or the previous TOTP. heres the comparison table:
 | Comparison | WAuther v1 | WAuther v2.1 |
 |---|---|---|
-| Codebase | Tauri + Rust | Rust + QtQml |
+| Codebase | Tauri + Rust | Rust (EGUI) |
 | In simple term | A Webapp | A native app
 | performance | Not Bad | Elite |
 | Features | UI only | now has CLI and TUI |
