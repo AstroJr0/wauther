@@ -1,15 +1,12 @@
-use std::cell::RefCell;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use hmac::digest::KeyInit;
 use hmac::{Hmac, Mac};
 use indexmap::IndexMap;
-use qtbridge::{QApp, qobject};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sha1::Sha1;
@@ -158,7 +155,7 @@ fn hmac_bytes<M: Mac + KeyInit>(key: &[u8], message: &[u8]) -> Vec<u8> {
     mac.finalize().into_bytes().to_vec()
 }
 
-fn now() -> u64 {
+pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs())
@@ -339,14 +336,14 @@ fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
 type Entries = IndexMap<String, String>;
 
 // what the UI shows for one key; `expires` is unix milliseconds
-#[derive(Debug, Serialize)]
-struct Row<'a> {
-    name: &'a str,
-    code: String,
-    secret: &'a str,
-    valid: bool,
-    expires: u64,
-    period: u64,
+#[derive(Debug)]
+pub struct Row<'a> {
+    pub name: &'a str,
+    pub code: String,
+    pub secret: &'a str,
+    pub valid: bool,
+    pub expires: u64,
+    pub period: u64,
 }
 
 // a JSON object of name -> key, in the order the keys were added
@@ -398,6 +395,16 @@ impl Vault {
         Ok(name)
     }
 
+    // puts a removed key back where it was; the secret is stored as it was read
+    pub fn restore(&mut self, index: usize, name: &str, secret: &str) -> Result<(), Error> {
+        if self.entries.contains_key(name) {
+            return Err(Error::Duplicate(name.to_owned()));
+        }
+        self.change(|entries| {
+            entries.shift_insert(index.min(entries.len()), name.to_owned(), secret.to_owned());
+        })
+    }
+
     pub fn remove(&mut self, name: &str) -> Result<(), Error> {
         if !self.entries.contains_key(name) {
             return Err(Error::NotFound(name.to_owned()));
@@ -407,7 +414,7 @@ impl Vault {
         })
     }
 
-    fn rows(&self, unix: u64) -> Vec<Row<'_>> {
+    pub fn rows(&self, unix: u64) -> Vec<Row<'_>> {
         self.entries
             .iter()
             .map(|(name, secret)| match Key::parse(secret) {
@@ -484,77 +491,9 @@ impl Settings {
     }
 }
 
-// what QML sees: properties rowsJson and error, slots refresh, add, addUri and remove
-struct Backend {
-    vault: Vault,
-    rows_json: String,
-    error: String,
-}
-
-#[qobject(NoQmlElement)]
-impl Backend {
-    qproperty!("rowsJson", Member = rows_json, Notify = rows_json_changed);
-    qproperty!("error", Member = error, Notify = error_changed);
-
-    #[qsignal]
-    fn rows_json_changed(&mut self);
-
-    #[qsignal]
-    fn error_changed(&mut self);
-
-    #[qslot]
-    fn refresh(&mut self) {
-        self.rows_json = rows_json(&self.vault, now());
-        self.rows_json_changed();
-    }
-
-    #[qslot]
-    fn add(&mut self, name: String, key: String) {
-        let result = self.vault.add(&name, &key);
-        self.finish(result);
-    }
-
-    #[qslot]
-    fn add_uri(&mut self, uri: String, name: String) {
-        let result = self.vault.add_uri(&uri, Some(&name)).map(drop);
-        self.finish(result);
-    }
-
-    #[qslot]
-    fn remove(&mut self, name: String) {
-        let result = self.vault.remove(&name);
-        self.finish(result);
-    }
-}
-
-impl Backend {
-    // slots can't return errors to QML, so the last one is kept in `error`
-    fn finish(&mut self, result: Result<(), Error>) {
-        self.error = result.err().map(|e| e.to_string()).unwrap_or_default();
-        self.error_changed();
-    }
-}
-
-fn rows_json(vault: &Vault, unix: u64) -> String {
-    serde_json::to_string(&vault.rows(unix)).expect("rows serialize to JSON")
-}
-
-pub fn run(vault: Vault) -> i32 {
-    let backend = Backend {
-        vault,
-        rows_json: String::new(),
-        error: String::new(),
-    };
-    QApp::new()
-        .set_initial_object("backend", Rc::new(RefCell::new(backend)))
-        .load_qml(include_bytes!("Main.qml"))
-        .run()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     const SHA1_SECRET: &[u8] = b"12345678901234567890";
     const SHA256_SECRET: &[u8] = b"12345678901234567890123456789012";
@@ -983,34 +922,6 @@ mod tests {
         assert!(!rows[0].valid);
         assert_eq!(rows[0].code, "");
         assert!(rows[0].expires > 100_000);
-    }
-
-    #[test]
-    fn rows_carry_everything_the_ui_shows() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut vault = vault_in(&dir);
-        vault.add("a", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap();
-
-        let rows = serde_json::to_value(vault.rows(59)).unwrap();
-
-        assert_eq!(
-            rows,
-            json!([{
-                "name": "a",
-                "code": "287082",
-                "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
-                "valid": true,
-                "expires": 60_000,
-                "period": 30,
-            }])
-        );
-    }
-
-    #[test]
-    fn an_empty_vault_is_an_empty_array() {
-        let dir = tempfile::tempdir().unwrap();
-
-        assert_eq!(rows_json(&vault_in(&dir), 0), "[]");
     }
 
     #[test]
