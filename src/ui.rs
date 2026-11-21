@@ -66,7 +66,7 @@ fn visuals() -> egui::Visuals {
     v.extreme_bg_color = HIGHEST;
     v.override_text_color = Some(TEXT);
     v.selection.bg_fill = PRIMARY_C;
-    v.selection.stroke = Stroke::new(1.0, ON_PRIMARY_C);
+    v.selection.stroke = Stroke::new(1.0_f32, ON_PRIMARY_C);
     for w in [
         &mut v.widgets.inactive,
         &mut v.widgets.hovered,
@@ -74,9 +74,9 @@ fn visuals() -> egui::Visuals {
     ] {
         w.corner_radius = CornerRadius::same(12);
     }
-    v.widgets.inactive.bg_stroke = Stroke::new(1.0, OUTLINE_V);
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0, OUTLINE);
-    v.widgets.active.bg_stroke = Stroke::new(1.5, PRIMARY);
+    v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, OUTLINE_V);
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, OUTLINE);
+    v.widgets.active.bg_stroke = Stroke::new(1.5_f32, PRIMARY);
     v
 }
 
@@ -379,7 +379,7 @@ impl App {
 
     fn keys(&mut self, ctx: &egui::Context, items: &[Item], actions: &mut Vec<Action>) {
         let typing = ctx.wants_keyboard_input();
-        let mut key = |k: Key| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));
+        let key = |k: Key| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));
 
         if key(Key::Escape) && self.menu.take().is_none() {
             self.sheet.open = false;
@@ -636,7 +636,7 @@ impl App {
             p.rect_stroke(
                 moved,
                 corners,
-                Stroke::new(2.0, PRIMARY),
+                Stroke::new(2.0_f32, PRIMARY),
                 StrokeKind::Inside,
             );
         }
@@ -694,7 +694,7 @@ impl App {
             return;
         }
         let eased = 1.0 - (1.0 - t).powi(3);
-        let screen = ctx.content_rect();
+        let screen = ctx.screen_rect();
         let top = -SHEET_H * (1.0 - eased);
         let full = Rect::from_min_size(pos2(screen.left(), top), vec2(screen.width(), SHEET_H));
 
@@ -874,7 +874,7 @@ impl App {
         let p = ui.painter();
         p.line_segment(
             [rect.left_bottom(), rect.right_bottom()],
-            Stroke::new(1.0, OUTLINE_V),
+            Stroke::new(1.0_f32, OUTLINE_V),
         );
         let slot =
             ui.ctx()
@@ -1012,7 +1012,7 @@ struct RowCtx {
 }
 
 fn open_menu(name: String, x: f32, slot: Rect, ctx: &egui::Context) -> Menu {
-    let screen = ctx.content_rect();
+    let screen = ctx.screen_rect();
     let x = x.clamp(screen.left() + 90.0, screen.right() - 90.0);
     let up = slot.top() > 110.0;
     let y = if up { slot.top() } else { slot.bottom() };
@@ -1193,7 +1193,7 @@ enum Icon {
 
 // 24-unit icons drawn as strokes, centered on `c` and scaled by `k`
 fn icon(p: &Painter, ic: Icon, c: Pos2, k: f32, color: Color32) {
-    let s = Stroke::new(2.0, color);
+    let s = Stroke::new(2.0_f32, color);
     let at = |x: f32, y: f32| c + vec2(x, y) * k;
     let line = |pts: &[(f32, f32)]| {
         p.add(Shape::line(pts.iter().map(|&(x, y)| at(x, y)).collect(), s));
