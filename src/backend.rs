@@ -364,7 +364,8 @@ impl Vault {
         Self::open(Settings::load()?.vault_path()?)
     }
 
-    pub fn path(&self) -> &Path {
+    #[cfg(test)]
+    fn path(&self) -> &Path {
         &self.path
     }
 
@@ -449,6 +450,13 @@ impl Vault {
     }
 }
 
+// ~/.wauther, where ~ is the user's home on every OS
+fn home() -> Result<PathBuf, Error> {
+    dirs::home_dir()
+        .map(|dir| dir.join(".wauther"))
+        .ok_or(Error::NoDataDir)
+}
+
 #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -457,9 +465,7 @@ pub struct Settings {
 
 impl Settings {
     pub fn file() -> Result<PathBuf, Error> {
-        dirs::config_dir()
-            .map(|dir| dir.join("wauther").join("config.json"))
-            .ok_or(Error::NoDataDir)
+        home().map(|dir| dir.join("config.json"))
     }
 
     pub fn load() -> Result<Self, Error> {
@@ -473,9 +479,7 @@ impl Settings {
     pub fn vault_path(&self) -> Result<PathBuf, Error> {
         match &self.path {
             Some(path) => Ok(path.clone()),
-            None => dirs::data_dir()
-                .map(|dir| dir.join("wauther").join("keys.json"))
-                .ok_or(Error::NoDataDir),
+            None => home().map(|dir| dir.join("keys.json")),
         }
     }
 
