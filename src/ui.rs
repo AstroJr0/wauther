@@ -473,7 +473,7 @@ impl App {
         let mut next_swiped = None;
         let dt = ui.input(|i| i.stable_dt).min(0.05);
         let scroll = egui::containers::scroll_area::ScrollSource {
-            drag: false,
+            drag: egui::containers::scroll_area::DragScroll::Never,
             ..egui::containers::scroll_area::ScrollSource::ALL
         };
 
