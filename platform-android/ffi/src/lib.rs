@@ -10,14 +10,14 @@ mod backend;
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum VaultError {
-    #[error("{message}")]
-    Failed { message: String },
+    #[error("{reason}")]
+    Failed { reason: String },
 }
 
 impl From<backend::Error> for VaultError {
     fn from(error: backend::Error) -> Self {
         Self::Failed {
-            message: error.to_string(),
+            reason: error.to_string(),
         }
     }
 }
