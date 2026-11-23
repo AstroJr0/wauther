@@ -1,14 +1,14 @@
 # WAUTHER v2.1
 
-> this project i made for fun *(also cz i dont trust closed-source auth apps out there)*. There might be other TOTP generators out there but if you're using mine, huge thank you!
+> this project i made for fun *(also cz i dont trust closed-source auth apps out there)*. There are TOTP generators out there but if you're using mine, huge thank you!
 
-This is the remastered version or the previous TOTP. heres the comparison table:
+This is the remastered version or the previous TOTP. here's a comparison table:
 | Comparison | WAuther v1 | WAuther v2.1 |
 |---|---|---|
 | Codebase | Tauri + Rust | Rust + egui (desktop) / Kotlin + uniffi crate (android) |
 | In simple term | A Webapp | A native app |
-| performance | Not Bad | Elite |
-| Features | UI only | CLI + TUI (desktop) |
-| UI | junky | M3 inspired |
+| Perrformance | Not Bad | Elite |
+| Features | UI | UI + CLI + TUI (desktop) |
+| UI | JUNK | M3 inspired |
 | CLI Support | None | ✅ |
 | Android Support | None | [Now it has, keep android open!](https://keepandroidopen.org/) |
