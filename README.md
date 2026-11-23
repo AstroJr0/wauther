@@ -5,7 +5,7 @@
 This is the remastered version or the previous TOTP. heres the comparison table:
 | Comparison | WAuther v1 | WAuther v2.1 |
 |---|---|---|
-| Codebase | Tauri + Rust | Rust (EGUI) |
+| Codebase | Tauri + Rust | Rust (EGUI) / Kotlin + uniffi crate |
 | In simple term | A Webapp | A native app |
 | performance | Not Bad | Elite |
 | Features | UI only | now has CLI and TUI (for desktop) |
