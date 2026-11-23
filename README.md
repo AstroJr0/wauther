@@ -8,7 +8,7 @@ This is the remastered version or the previous TOTP. heres the comparison table:
 | Codebase | Tauri + Rust | Rust + egui (desktop) / Kotlin + uniffi crate (android) |
 | In simple term | A Webapp | A native app |
 | performance | Not Bad | Elite |
-| Features | UI only | now has CLI and TUI (for desktop) |
-| UI | junky | Material 3 inspired |
-| CLI Support | None | Many |
+| Features | UI only | CLI + TUI (desktop) |
+| UI | junky | M3 inspired |
+| CLI Support | None | ✅ |
 | Android Support | None | [Now it has, keep android open!](https://keepandroidopen.org/) |
