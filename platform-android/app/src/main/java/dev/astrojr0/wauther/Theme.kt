@@ -1,9 +1,13 @@
 package dev.astrojr0.wauther
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextGeometricTransform
 
 private val Scheme = darkColorScheme(
     primary = Color(0xFF9FCAFF),
@@ -15,10 +19,6 @@ private val Scheme = darkColorScheme(
     tertiaryContainer = Color(0xFF523F5F),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF101418),
-    onBackground = Color(0xFFE0E2E8),
     surface = Color(0xFF101418),
     onSurface = Color(0xFFE0E2E8),
     onSurfaceVariant = Color(0xFFC3C7CF),
@@ -32,7 +32,32 @@ private val Scheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF32353A),
 )
 
+// Dangrek is a static font; the sideways stretch comes from scaleX
+val Flex = FontFamily(Font(R.font.dangrek))
+
+private val Stretch = TextGeometricTransform(scaleX = 1.2f)
+
+private val Type = Typography().let {
+    it.copy(
+        displayLarge = it.displayLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        displayMedium = it.displayMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        displaySmall = it.displaySmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        headlineLarge = it.headlineLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        headlineMedium = it.headlineMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        headlineSmall = it.headlineSmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        titleLarge = it.titleLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        titleMedium = it.titleMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        titleSmall = it.titleSmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        bodyLarge = it.bodyLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        bodyMedium = it.bodyMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        bodySmall = it.bodySmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        labelLarge = it.labelLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        labelMedium = it.labelMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        labelSmall = it.labelSmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+    )
+}
+
 @Composable
 fun WautherTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Scheme, content = content)
+    MaterialTheme(colorScheme = Scheme, typography = Type, content = content)
 }
