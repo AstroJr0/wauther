@@ -48,8 +48,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -59,11 +57,12 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import uniffi.wauther_ffi.Entry
 
-private val RowHeight = 56.dp
+private val RowHeight = 80.dp
 private val Thresh = 88.dp
 private const val WARN_MS = 5000L
 
-// tap copies the key; swipe right copies the code, swipe left deletes; a hold opens the menu
+// A tap copies the key then swipe left2right copies the code
+// swipe right2left deletes it. A hold opens a menu
 @Composable
 fun KeyRow(
     entry: Entry,
@@ -163,15 +162,15 @@ fun KeyRow(
                     .offset { IntOffset(offset.value.roundToInt(), 0) }
                     .clip(shape)
                     .background(colors.surfaceContainer)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
                     entry.name,
                     modifier = Modifier.weight(1f),
                     color = colors.onSurface,
-                    fontSize = 16.sp,
+                    fontSize = 18.sp,
                     maxLines = 1,
                 )
                 val left = entry.expires.toLong() - now
@@ -180,9 +179,8 @@ fun KeyRow(
                 Text(
                     if (entry.valid) group(entry.code) else "invalid",
                     color = if (entry.valid) accent else colors.error,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontFamily = Flex,
+                    fontSize = 26.sp,
                 )
                 Pie(
                     fraction = (left.toFloat() / (entry.period.toLong() * 1000f)).coerceIn(0f, 1f),
@@ -213,7 +211,7 @@ private fun Pill(x: Float) {
             Modifier
                 .width(width)
                 .fillMaxSize()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(28.dp))
                 .background(if (right) colors.primary else colors.error),
             contentAlignment = Alignment.Center,
         ) {
@@ -230,7 +228,7 @@ private fun Pill(x: Float) {
 
 @Composable
 private fun Pie(fraction: Float, color: Color, track: Color) {
-    Canvas(Modifier.size(22.dp)) {
+    Canvas(Modifier.size(28.dp)) {
         drawCircle(track)
         drawArc(
             color = color,
