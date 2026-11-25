@@ -18,8 +18,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         setContent {
-            WautherTheme {
-                WautherApp(model)
+            WAutherTheme {
+                WAutherApp(model)
             }
         }
     }
