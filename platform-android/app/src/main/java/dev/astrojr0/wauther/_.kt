@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -46,8 +47,7 @@ import uniffi.wauther_ffi.Entry
 val RowHeight = 80.dp
 private const val WARN_MS = 5000L
 
-// A tap copies the code and a hold lifts the row into the info card
-// it also leaves a faint slot behind
+// tap copies the code; a hold lifts the row into the info card and the slot closes up, then reopens when the card lands
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun KeyRow(
@@ -67,18 +67,23 @@ fun KeyRow(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.98f else 1f, tween(160), label = "press")
-    val alpha by animateFloatAsState(if (hidden) 0f else 1f, tween(160), label = "hide")
-    val ghost by animateFloatAsState(if (hidden) 1f else 0f, tween(240), label = "ghost")
+    val alpha by animateFloatAsState(
+        if (hidden) 0f else 1f,
+        tween(160, delayMillis = if (hidden) 0 else 180),
+        label = "hide",
+    )
     val shape = RoundedCornerShape(topRadius, topRadius, bottomRadius, bottomRadius)
 
-    LaunchedEffect(appear) {
-        if (appear) height.animateTo(1f, tween(240))
+    LaunchedEffect(appear, hidden) {
+        val spec = if (appear && !hidden) tween<Float>(240) else tween(MorphMs, easing = Emphasized)
+        height.animateTo(if (hidden) 0f else 1f, spec)
     }
 
     Box(
         modifier
             .fillMaxWidth()
             .height(RowHeight * height.value)
+            .clipToBounds()
             .onGloballyPositioned { bounds = it.boundsInRoot() },
     ) {
         Box(
@@ -87,12 +92,6 @@ fun KeyRow(
                 .wrapContentHeight(Alignment.Top, unbounded = true)
                 .height(RowHeight),
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .clip(shape)
-                    .background(colors.onSurface.copy(alpha = 0.04f * ghost)),
-            )
             KeyFace(
                 entry,
                 now,
@@ -117,7 +116,7 @@ fun KeyRow(
     }
 }
 
-// name, code and the countdown pie are now shared by the row and the face of the info card
+// name, code and the countdown pie; shared by the row and the face of the info card
 @Composable
 fun KeyFace(entry: Entry, now: Long, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -150,7 +149,7 @@ fun KeyFace(entry: Entry, now: Long, modifier: Modifier = Modifier) {
     }
 }
 
-// the font's digits differ in width, so each one gets a fixed cell and the code does not jittter
+// the font's digits differ in width, so each one gets a fixed cell and the code does not jitter
 @Composable
 private fun Code(text: String, color: Color) {
     Row {
