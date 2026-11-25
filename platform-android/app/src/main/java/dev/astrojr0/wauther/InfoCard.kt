@@ -59,8 +59,7 @@ class Held(val name: String, val from: Rect, val top: Dp, val bottom: Dp)
 
 private val CardHeight = 210.dp
 
-// row being held? then it grows into this card and settles at the middle of the screen, wherever the row was
-// it has three things. 2 Containers containing key name and key (toggle-able hide/show) and a biig delete button
+// the held row grows into this card and settles at the middle of the screen, wherever the row was
 @Composable
 fun InfoCard(
     held: Held,
@@ -147,7 +146,7 @@ fun InfoCard(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 14.sp,
                         letterSpacing = 0.04.em,
-                        textGeometricTransform = TextGeometricTransform.None,
+                        textGeometricTransform = TextGeometricTransform(scaleX = 1f),
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
