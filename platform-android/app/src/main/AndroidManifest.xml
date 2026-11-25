@@ -4,7 +4,7 @@
         android:allowBackup="false"
         android:label="WAuther"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Wauther">
+        android:theme="@style/Theme.WAuther">
         <activity
             android:name=".MainActivity"
             android:exported="true"
