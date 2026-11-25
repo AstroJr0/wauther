@@ -2,9 +2,9 @@ mod backend;
 mod cli;
 mod ui;
 
-use std::process::ExitCode;
 use clap::Parser;
 use cli::Cli;
+use std::process::ExitCode;
 
 fn main() -> ExitCode {
     match Cli::parse().run() {
