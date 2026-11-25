@@ -1,68 +1,54 @@
 package dev.astrojr0.wauther
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import uniffi.wauther_ffi.Entry
 
-private val RowHeight = 80.dp
-private val Thresh = 88.dp
+val RowHeight = 80.dp
 private const val WARN_MS = 5000L
 
-// A tap copies the key then swipe left2right copies the code
-// swipe right2left deletes it. A hold opens a menu
+// A tap copies the code and a hold lifts the row into the info card
+// it also leaves a faint slot behind
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun KeyRow(
     entry: Entry,
@@ -70,52 +56,30 @@ fun KeyRow(
     topRadius: Dp,
     bottomRadius: Dp,
     appear: Boolean,
-    dimmed: Boolean,
-    onSwipe: (Float) -> Unit,
-    onCopyKey: () -> Unit,
-    onCopyCode: () -> Unit,
-    onDelete: () -> Unit,
-    onMenu: (Offset) -> Unit,
+    hidden: Boolean,
+    onCopy: () -> Unit,
+    onHold: (Rect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val scope = rememberCoroutineScope()
-    val thresh = with(LocalDensity.current) { Thresh.toPx() }
-    val offset = remember { Animatable(0f) }
     val height = remember { Animatable(if (appear) 0f else 1f) }
-    var width by remember { mutableFloatStateOf(0f) }
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    val bounce = spring<Float>(dampingRatio = 0.45f, stiffness = 260f)
-
-    val swipe by rememberUpdatedState(onSwipe)
-    val copyKey by rememberUpdatedState(onCopyKey)
-    val copyCode by rememberUpdatedState(onCopyCode)
-    val delete by rememberUpdatedState(onDelete)
-    val menu by rememberUpdatedState(onMenu)
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, tween(160), label = "press")
+    val alpha by animateFloatAsState(if (hidden) 0f else 1f, tween(160), label = "hide")
+    val ghost by animateFloatAsState(if (hidden) 1f else 0f, tween(240), label = "ghost")
+    val shape = RoundedCornerShape(topRadius, topRadius, bottomRadius, bottomRadius)
 
     LaunchedEffect(appear) {
         if (appear) height.animateTo(1f, tween(240))
     }
-    LaunchedEffect(Unit) {
-        snapshotFlow { (abs(offset.value) / thresh).coerceAtMost(1f) }.collect { swipe(it) }
-    }
-
-    val shape = RoundedCornerShape(
-        topStart = topRadius,
-        topEnd = topRadius,
-        bottomEnd = bottomRadius,
-        bottomStart = bottomRadius,
-    )
 
     Box(
         modifier
             .fillMaxWidth()
             .height(RowHeight * height.value)
-            .clip(RectangleShape)
-            .blur(if (dimmed) 6.dp else 0.dp)
-            .graphicsLayer { alpha = if (dimmed) 0.5f else 1f }
-            .onSizeChanged { width = it.width.toFloat() }
-            .onGloballyPositioned { origin = it.positionInRoot() },
+            .onGloballyPositioned { bounds = it.boundsInRoot() },
     ) {
         Box(
             Modifier
@@ -123,104 +87,76 @@ fun KeyRow(
                 .wrapContentHeight(Alignment.Top, unbounded = true)
                 .height(RowHeight),
         ) {
-            Pill(offset.value)
-
-            Row(
+            Box(
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = { copyKey() },
-                            onLongPress = { menu(Offset(origin.x + it.x, origin.y)) },
-                        )
+                    .clip(shape)
+                    .background(colors.onSurface.copy(alpha = 0.04f * ghost)),
+            )
+            KeyFace(
+                entry,
+                now,
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        this.alpha = alpha
+                        scaleX = scale
+                        scaleY = scale
                     }
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                val x = offset.value
-                                scope.launch {
-                                    when {
-                                        x > thresh -> {
-                                            copyCode()
-                                            offset.animateTo(0f, bounce)
-                                        }
-                                        x < -thresh -> {
-                                            offset.animateTo(-width * 1.05f, tween(180))
-                                            height.animateTo(0f, tween(240))
-                                            delete()
-                                        }
-                                        else -> offset.animateTo(0f, bounce)
-                                    }
-                                }
-                            },
-                            onDragCancel = { scope.launch { offset.animateTo(0f, bounce) } },
-                        ) { change, delta ->
-                            change.consume()
-                            scope.launch { offset.snapTo(offset.value + delta) }
-                        }
-                    }
-                    .offset { IntOffset(offset.value.roundToInt(), 0) }
                     .clip(shape)
                     .background(colors.surfaceContainer)
-                    .padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(
-                    entry.name,
-                    modifier = Modifier.weight(1f),
-                    color = colors.onSurface,
-                    fontSize = 18.sp,
-                    maxLines = 1,
-                )
-                val left = entry.expires.toLong() - now
-                val urgent = left <= WARN_MS
-                val accent = if (urgent) colors.error else colors.primary
-                Text(
-                    if (entry.valid) group(entry.code) else "invalid",
-                    color = if (entry.valid) accent else colors.error,
-                    fontFamily = Flex,
-                    fontSize = 26.sp,
-                )
-                Pie(
-                    fraction = (left.toFloat() / (entry.period.toLong() * 1000f)).coerceIn(0f, 1f),
-                    color = accent,
-                    track = if (urgent) colors.error.copy(alpha = 0.2f) else colors.outlineVariant,
-                )
-            }
+                    .combinedClickable(
+                        interactionSource = source,
+                        indication = LocalIndication.current,
+                        enabled = !hidden,
+                        onLongClick = { onHold(bounds) },
+                        onClick = onCopy,
+                    ),
+            )
         }
     }
 }
 
-// the swipe indicator: a rounded pill as wide as the row has moved, minus a 4dp inset each side
+// name, code and the countdown pie are now shared by the row and the face of the info card
 @Composable
-private fun Pill(x: Float) {
+fun KeyFace(entry: Entry, now: Long, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-    if (x == 0f) return
-    val right = x > 0f
-    val width = with(density) { abs(x).toDp() } - 8.dp
-    if (width <= 0.dp) return
-    Box(
-        Modifier
-            .fillMaxSize()
-            .padding(4.dp),
-        contentAlignment = if (right) Alignment.CenterStart else Alignment.CenterEnd,
+    val left = entry.expires.toLong() - now
+    val urgent = left <= WARN_MS
+    val accent = if (urgent) colors.error else colors.primary
+
+    Row(
+        modifier.padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(
-            Modifier
-                .width(width)
-                .fillMaxSize()
-                .clip(RoundedCornerShape(28.dp))
-                .background(if (right) colors.primary else colors.error),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (width >= 28.dp) {
-                Icon(
-                    if (right) Icons.Outlined.ContentCopy else Icons.Outlined.Delete,
-                    contentDescription = null,
-                    tint = if (right) colors.onPrimary else colors.onError,
-                )
+        Text(
+            entry.name,
+            modifier = Modifier.weight(1f),
+            color = colors.onSurfaceVariant,
+            fontSize = 19.sp,
+            maxLines = 1,
+        )
+        if (entry.valid) {
+            Code(group(entry.code), accent)
+        } else {
+            Text("invalid", color = colors.error, fontSize = 26.sp)
+        }
+        Pie(
+            fraction = (left.toFloat() / (entry.period.toLong() * 1000f)).coerceIn(0f, 1f),
+            color = accent,
+            track = if (urgent) colors.error.copy(alpha = 0.2f) else colors.outlineVariant,
+        )
+    }
+}
+
+// the font's digits differ in width, so each one gets a fixed cell and the code does not jittter
+@Composable
+private fun Code(text: String, color: Color) {
+    Row {
+        text.forEach { c ->
+            Box(Modifier.width(if (c == ' ') 11.dp else 18.dp), contentAlignment = Alignment.Center) {
+                if (c != ' ') Text(c.toString(), color = color, fontSize = 26.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
             }
         }
     }
