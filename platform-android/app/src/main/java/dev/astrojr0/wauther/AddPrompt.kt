@@ -79,8 +79,8 @@ import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-// Its the round button that morphs and transitions to the center. Its relative to the screen.
-// `onAdd` returns an error message or null when saved
+// a round button in the corner that grows into a centred prompt
+// `onAdd` returns an error message, or null when saved
 @Composable
 fun AddPrompt(
     open: Boolean,
@@ -331,7 +331,7 @@ private fun Field(
         LocalTextStyle.current.copy(
             fontFamily = FontFamily.Monospace,
             fontSize = 13.sp,
-            textGeometricTransform = TextGeometricTransform.None,
+            textGeometricTransform = TextGeometricTransform(scaleX = 1f),
         )
     } else {
         LocalTextStyle.current
@@ -374,9 +374,7 @@ private fun Field(
 
 private class Last(var text: String = "")
 
-// the hidden field types
-// its basically like, when you type a char, it will appear from bottom
-// unlike regular text inputs
+// basically, letters appear one by one
 @Composable
 private fun RiseText(text: String, style: TextStyle) {
     val last = remember { Last() }
