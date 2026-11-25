@@ -1,12 +1,14 @@
 package dev.astrojr0.wauther
 
+import android.os.Build
+import android.widget.Toast as AndroidToast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,22 +21,21 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,38 +43,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import uniffi.wauther_ffi.Entry
 
-private class Toast(val text: String, val undo: Boolean, val id: Int)
+private class Toast(val text: String, val id: Int)
 
-private const val R_END = 24
-private const val R_MID = 6
-private const val R_NEAR = 22
+private val FadeSize = 32.dp
+private val RadiusEnd = 28.dp
+private val RadiusMid = 6.dp
 
 @Composable
-fun WautherApp(model: KeysModel) {
+fun WAutherApp(model: KeysModel) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-    val screenWidth = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    val entries = model.entries
+    val listState = rememberLazyListState()
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var menu by remember { mutableStateOf<MenuState?>(null) }
+    var held by remember { mutableStateOf<Held?>(null) }
+    var closing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var hidden by remember { mutableStateOf<String?>(null) }
     var sheet by remember { mutableStateOf(false) }
-    var swipe by remember { mutableStateOf(-1 to 0f) }
+    var rootHeight by remember { mutableFloatStateOf(0f) }
     var toast by remember { mutableStateOf<Toast?>(null) }
     var toastId by remember { mutableIntStateOf(0) }
     var lastToast by remember { mutableStateOf<Toast?>(null) }
@@ -88,51 +89,86 @@ fun WautherApp(model: KeysModel) {
     LaunchedEffect(toast) {
         val shown = toast ?: return@LaunchedEffect
         lastToast = shown
-        delay(if (shown.undo) 8000 else 2400)
+        delay(8000)
         toast = null
     }
+    // the row slips back under the card just before the card lands on it
+    LaunchedEffect(closing) {
+        if (closing && !deleting) {
+            delay(180)
+            hidden = null
+        }
+    }
+    LaunchedEffect(model.grow) {
+        val at = model.entries.indexOfFirst { it.name == model.grow }
+        if (at >= 0) listState.animateScrollToItem(at)
+    }
 
-    // a copy toast never replaces an Undo that is still waiting
-    fun say(text: String, undo: Boolean = false) {
-        if (!undo && toast?.undo == true) return
+    fun deleted(name: String) {
         toastId += 1
-        toast = Toast(text, undo, toastId)
+        toast = Toast("Deleted $name", toastId)
     }
 
-    fun copyKey(entry: Entry) {
-        context.copySecret(entry.secret)
-        say("Copied key · ${entry.name}")
-    }
-
-    fun copyCode(entry: Entry) {
+    // Android 13+ shows its own clipboard confirmation; older versions get a system toast
+    fun copy(entry: Entry) {
         context.copySecret(entry.code)
-        say("Copied code · ${entry.name}")
+        if (Build.VERSION.SDK_INT < 33) {
+            AndroidToast.makeText(context, "Copied", AndroidToast.LENGTH_SHORT).show()
+        }
     }
 
-    BackHandler(enabled = menu != null || sheet) {
-        if (menu != null) menu = null else sheet = false
+    fun hold(index: Int, entry: Entry, bounds: Rect) {
+        if (held != null || sheet) return
+        val last = model.entries.lastIndex
+        held = Held(
+            entry.name,
+            bounds,
+            if (index == 0) RadiusEnd else RadiusMid,
+            if (index == last) RadiusEnd else RadiusMid,
+        )
+        closing = false
+        deleting = false
+        hidden = entry.name
     }
 
-    val blurred = menu != null
-    val entries = model.entries
+    fun dismiss() {
+        if (held != null) closing = true
+    }
+
+    fun closed() {
+        val name = held?.name
+        held = null
+        closing = false
+        hidden = null
+        if (deleting) {
+            deleting = false
+            model.entries.firstOrNull { it.name == name }?.let { if (model.remove(it)) deleted(it.name) }
+        }
+    }
+
+    BackHandler(enabled = held != null || sheet) {
+        if (held != null) dismiss() else sheet = false
+    }
+
+    val lifted = held != null && !closing
+    val blur by animateFloatAsState(if (lifted) 6f else 0f, tween(200), label = "blur")
+    val dim by animateFloatAsState(if (lifted) 0.3f else 0f, tween(200), label = "dim")
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(colors.surface),
+            .background(colors.surface)
+            .imePadding()
+            .onSizeChanged { rootHeight = it.height.toFloat() },
     ) {
         Box(
             Modifier
                 .fillMaxSize()
+                .blur(blur.dp)
                 .windowInsetsPadding(WindowInsets.systemBars),
-            contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
-                Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxSize(),
-            ) {
-                Header(Modifier.blur(if (blurred) 6.dp else 0.dp).alpha(if (blurred) 0.5f else 1f))
+            Column(Modifier.fillMaxSize()) {
+                Header()
 
                 Box(Modifier.weight(1f)) {
                     if (entries.isEmpty()) {
@@ -140,43 +176,28 @@ fun WautherApp(model: KeysModel) {
                             Modifier.align(Alignment.Center),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("No keys yet", color = colors.onSurface, fontSize = 20.sp)
+                            Text("No keys yet", color = colors.onSurfaceVariant, fontSize = 20.sp)
                             Text("Tap + to add one", color = colors.outline, fontSize = 14.sp)
                         }
                     }
+                    // the padding is the transparent spacer that keeps the first and last row clear of the fades
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                        state = listState,
+                        userScrollEnabled = held == null,
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = FadeSize, bottom = 128.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         itemsIndexed(entries, key = { _, entry -> entry.name }) { i, entry ->
-                            val (swiped, progress) = swipe
-                            val top = if (i == 0) R_END.dp else R_MID.dp
-                            val bottom = if (i == entries.lastIndex) R_END.dp else R_MID.dp
                             KeyRow(
                                 entry = entry,
                                 now = now,
-                                topRadius = if (i == swiped + 1) lerp(top, R_NEAR.dp, progress) else top,
-                                bottomRadius = if (i == swiped - 1) lerp(bottom, R_NEAR.dp, progress) else bottom,
+                                topRadius = if (i == 0) RadiusEnd else RadiusMid,
+                                bottomRadius = if (i == entries.lastIndex) RadiusEnd else RadiusMid,
                                 appear = model.grow == entry.name,
-                                dimmed = menu != null && menu?.entry?.name != entry.name,
-                                onSwipe = { p ->
-                                    if (p > 0f) {
-                                        swipe = i to p
-                                    } else if (swipe.first == i) {
-                                        swipe = -1 to 0f
-                                    }
-                                },
-                                onCopyKey = { copyKey(entry) },
-                                onCopyCode = { copyCode(entry) },
-                                onDelete = {
-                                    swipe = -1 to 0f
-                                    if (model.remove(entry)) say("Deleted ${entry.name}", undo = true)
-                                },
-                                onMenu = { anchor ->
-                                    val x = anchor.x.coerceIn(with(density) { 90.dp.toPx() }, screenWidth - with(density) { 90.dp.toPx() })
-                                    menu = MenuState(entry, Offset(x, anchor.y))
-                                },
+                                hidden = hidden == entry.name,
+                                onCopy = { copy(entry) },
+                                onHold = { hold(i, entry, it) },
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -185,113 +206,67 @@ fun WautherApp(model: KeysModel) {
                     Fade(Modifier.align(Alignment.BottomCenter), top = false)
                 }
             }
+        }
 
-            AnimatedVisibility(
-                visible = !sheet,
-                modifier = Modifier.align(Alignment.BottomEnd),
-                enter = fadeIn(tween(160)),
-                exit = fadeOut(tween(160)),
-            ) {
-                Box(
-                    Modifier
-                        .blur(if (blurred) 6.dp else 0.dp)
-                        .alpha(if (blurred) 0.5f else 1f)
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(topStart = 20.dp))
-                        .background(colors.primaryContainer)
-                        .clickable { if (menu == null) sheet = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add a key", tint = colors.onPrimaryContainer, modifier = Modifier.size(28.dp))
-                }
-            }
-
-            AnimatedVisibility(
-                visible = toast != null,
-                modifier = Modifier.align(Alignment.BottomStart),
-                enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 4 },
-                exit = fadeOut(tween(160)),
-            ) {
-                lastToast?.let { shown ->
-                    ToastBar(
-                        shown,
-                        onUndo = {
-                            if (model.undo()) toast = null
-                        },
-                    )
-                }
+        AnimatedVisibility(
+            visible = toast != null,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .windowInsetsPadding(WindowInsets.systemBars),
+            enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 4 },
+            exit = fadeOut(tween(160)),
+        ) {
+            lastToast?.let { shown ->
+                ToastBar(shown, onUndo = { if (model.undo()) toast = null })
             }
         }
 
-        AnimatedVisibility(visible = sheet, enter = fadeIn(), exit = fadeOut()) {
+        held?.let { card ->
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.4f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { sheet = false },
+                    .background(colors.surface.copy(alpha = dim))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { dismiss() },
             )
-        }
-        AnimatedVisibility(
-            visible = sheet,
-            modifier = Modifier.align(Alignment.TopCenter),
-            enter = slideInVertically(tween(260)) { -it },
-            exit = slideOutVertically(tween(220)) { -it },
-        ) {
-            AddSheet(
-                onClose = { sheet = false },
-                onAdd = { fromUri, name, key ->
-                    if (fromUri) model.addUri(key, name) else model.add(name, key)
-                },
-            )
+            entries.firstOrNull { it.name == card.name }?.let { entry ->
+                InfoCard(
+                    held = card,
+                    entry = entry,
+                    now = now,
+                    closing = closing,
+                    rootHeight = rootHeight,
+                    onDelete = {
+                        deleting = true
+                        closing = true
+                    },
+                    onClosed = ::closed,
+                )
+            }
         }
 
-        menu?.let { state ->
-            RadialMenu(
-                state,
-                onKey = { copyKey(state.entry); menu = null },
-                onCode = { copyCode(state.entry); menu = null },
-                onDelete = {
-                    menu = null
-                    if (model.remove(state.entry)) say("Deleted ${state.entry.name}", undo = true)
-                },
-                onDismiss = { menu = null },
-            )
-        }
+        AddPrompt(
+            open = sheet,
+            enabled = held == null,
+            blurred = lifted,
+            onOpen = { sheet = true },
+            onClose = { sheet = false },
+            onAdd = { fromUri, name, key ->
+                if (fromUri) model.addUri(key, name) else model.add(name, key)
+            },
+        )
     }
 }
 
+// text only, until the logo exists
 @Composable
-private fun Header(modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier
+private fun Header() {
+    Box(
+        Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(top = 20.dp, bottom = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.tertiaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("W", color = Color.White, fontSize = 26.sp)
-            Text(
-                "74",
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 5.dp, bottom = 4.dp)
-                    .alpha(0.7f),
-                color = Color.White,
-                fontSize = 9.sp,
-            )
-        }
-        Text("Auther", color = colors.onSurface, fontSize = 28.sp)
+        Text("WAuther", color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp)
     }
 }
 
@@ -302,7 +277,7 @@ private fun Fade(modifier: Modifier, top: Boolean) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(FadeSize)
             .background(Brush.verticalGradient(colors)),
     )
 }
@@ -312,7 +287,8 @@ private fun ToastBar(toast: Toast, onUndo: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier
-            .padding(16.dp)
+            .padding(start = 16.dp, bottom = 20.dp)
+            .widthIn(max = 280.dp)
             .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(colors.inverseSurface)
@@ -321,16 +297,14 @@ private fun ToastBar(toast: Toast, onUndo: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(toast.text, color = colors.inverseOnSurface, fontSize = 15.sp, maxLines = 1)
-        if (toast.undo) {
-            Text(
-                "Undo",
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onUndo)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                color = colors.inversePrimary,
-                fontSize = 15.sp,
-            )
-        }
+        Text(
+            "Undo",
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onUndo)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            color = colors.inversePrimary,
+            fontSize = 15.sp,
+        )
     }
 }
