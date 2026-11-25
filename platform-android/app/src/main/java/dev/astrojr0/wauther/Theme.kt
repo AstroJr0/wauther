@@ -1,5 +1,6 @@
 package dev.astrojr0.wauther
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -32,6 +33,10 @@ private val Scheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF32353A),
 )
 
+// M3's emphasized easing; every morph in the app takes MorphMs
+val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+const val MorphMs = 340
+
 // Dangrek is a static font; the sideways stretch comes from scaleX
 val Flex = FontFamily(Font(R.font.dangrek))
 
@@ -58,6 +63,6 @@ private val Type = Typography().let {
 }
 
 @Composable
-fun WautherTheme(content: @Composable () -> Unit) {
+fun WAutherTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = Scheme, typography = Type, content = content)
 }
