@@ -1,7 +1,7 @@
 mod backend;
 mod cli;
-mod ui;
 mod components;
+mod ui;
 
 use clap::Parser;
 use cli::Cli;
