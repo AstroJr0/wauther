@@ -5,7 +5,7 @@
 This is a remastered-version of the previous WAuther. here's a comparison table:
 | Comparison | WAuther v1 | WAuther v2.1 |
 |---|---|---|
-| Codebase | Tauri + Rust | Rust + egui (desktop) / Kotlin + uniffi (android) |
+| Codebase | Tauri + Rust | Rust + GPUI (desktop) / Kotlin + uniffi (android) |
 | In short | A Webapp | A native app |
 | Performance | Not Bad | Elite |
 | UI | JUNK | M3 inspired |
