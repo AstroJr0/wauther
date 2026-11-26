@@ -1,4 +1,4 @@
-use gpui::{IntoElement, px};
+use gpui::{IntoElement, div, prelude::*, px};
 use gpui_rsx::rsx;
 
 use super::theme::{self as t, u};
