@@ -524,7 +524,7 @@ impl Render for Wauther {
         let level = card_p.max(ease(self.add_p));
         let card = self.held.as_ref().and_then(|h| {
             let item = items.iter().find(|i| i.name == h.name)?;
-            Some(card::view(h, item, vh, s, cx))
+            Some(card::view(h, item, vh, s, cx).into_any_element())
         });
         let prompt = prompt::view(
             &PromptView {
@@ -538,7 +538,8 @@ impl Render for Wauther {
             },
             s,
             cx,
-        );
+        )
+        .into_any_element();
 
         div()
             .relative()
