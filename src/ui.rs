@@ -3,9 +3,8 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    App, Application, Bounds, ClipboardItem, Context, FocusHandle, Focusable, IntoElement,
-    KeyDownEvent, ScrollHandle, TitlebarOptions, Window, WindowBounds, WindowOptions, div,
-    prelude::*, px, size,
+    App, Bounds, ClipboardItem, Context, FocusHandle, Focusable, IntoElement, KeyDownEvent,
+    ScrollHandle, TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, size,
 };
 
 use crate::backend::{self, Vault};
@@ -17,12 +16,12 @@ use crate::components::theme::{self as t, ease, step_toward, u};
 use crate::components::toast::{self, Toast};
 use crate::components::{header, scrim};
 
-pub fn run(vault: Vault) {
-    Application::new().run(move |cx: &mut App| {
+pub fn run(vault: Vault) -> Result<(), String> {
+    gpui::application().run(move |cx: &mut App| {
         cx.text_system()
             .add_fonts(vec![Cow::Borrowed(t::FONT), Cow::Borrowed(t::ICONS)])
             .expect("fonts failed to load");
-        cx.on_window_closed(|cx| {
+        cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();
             }
@@ -45,12 +44,13 @@ pub fn run(vault: Vault) {
         };
         cx.open_window(options, move |window, cx| {
             let view = cx.new(|cx| Wauther::new(vault, s, cx));
-            window.focus(&view.focus_handle(cx));
+            window.focus(&view.focus_handle(cx), cx);
             view
         })
         .expect("window failed to open");
         cx.activate(true);
     });
+    Ok(())
 }
 
 struct Undo {
@@ -377,7 +377,7 @@ impl Wauther {
             }
         }
 
-        let mut finished = Vec::new();
+        let mut finished: Vec<String> = Vec::new();
         for item in items {
             let hidden = self
                 .held
