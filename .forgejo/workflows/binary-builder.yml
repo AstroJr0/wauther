@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v2.1.0
+        required: true
+      android:
+        description: Also build the Android APK
+        type: boolean
+        default: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Clone main from Codeberg
+        run: git clone --depth 1 --branch main https://codeberg.org/AstroJr0/wauther src
+
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake pkg-config libfontconfig-dev libfreetype-dev \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev \
+            libvulkan-dev libssl-dev
+
+      - name: Build release
+        working-directory: src
+        run: cargo build --release
+
+      - name: Copy binary
+        run: |
+          EXT=""
+          [ "$RUNNER_OS" = "Windows" ] && EXT=".exe"
+          mkdir dist
+          cp "src/target/release/wauther$EXT" "dist/wauther-$RUNNER_OS$EXT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wauther-${{ runner.os }}
+          path: dist/*
+
+  android:
+    if: inputs.android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Clone main from Codeberg
+        run: git clone --depth 1 --branch main https://codeberg.org/AstroJr0/wauther src
+
+      - run: cargo install cargo-ndk --locked
+
+      - name: Build the Rust library
+        working-directory: src/platform-android/ffi
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release
+
+      # the release build is stripped, which removes the metadata UniFFI reads;
+      # a plain host build keeps it, and it is the same for every target
+      - name: Generate the Kotlin bindings
+        working-directory: src/platform-android/ffi
+        run: |
+          cargo build
+          cargo run --bin uniffi-bindgen -- generate \
+            --library target/debug/libwauther_ffi.so \
+            --language kotlin \
+            --out-dir ../app/src/main/java \
+            --no-format
+
+      - name: Build the APK
+        working-directory: src/platform-android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Copy APK
+        run: |
+          mkdir dist
+          cp src/platform-android/app/build/outputs/apk/release/app-release.apk dist/wauther-Android-arm64.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wauther-Android
+          path: dist/*
+
+  draft:
+    needs: [build, android]
+    if: ${{ always() && needs.build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.android.result) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: gh release create "$TAG" dist/* --draft --target main --title "$TAG"
