@@ -4,13 +4,12 @@ version = "2.1.0"
 description = "A Minimal, M3 styled, TOTP authenticator."
 authors = ["astrojr0"]
 edition = "2024"
-license = "MIT"
+license = "Apache-2.0"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 dirs = "6"
 gpui = { package = "gpui-kit", version = "=0.10.0" }
-gpui-rsx = "0.13.0"
 hmac = "0.12"
 indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
@@ -24,6 +23,7 @@ tempfile = "3"
 
 [profile.release]
 opt-level = "s"
-lto = "thin"
+lto = "fat"
+codegen-units = 1
 panic = "abort"
 strip = true
