@@ -1,7 +1,7 @@
 [package]
 name = "wauther"
 version = "2.1.0"
-description = "A Minimal, M3 styled, TOTP authenticator."
+description = "A TOTP authenticator."
 authors = ["astrojr0"]
 edition = "2024"
 license = "Apache-2.0"
@@ -22,8 +22,9 @@ thiserror = "2"
 tempfile = "3"
 
 [profile.release]
-opt-level = "s"
+opt-level = "z"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+debug = false
