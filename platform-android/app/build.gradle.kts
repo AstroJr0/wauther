@@ -19,8 +19,10 @@ android {
 
     buildTypes {
         release {
-            // debug-signed so the APK installs; swap in a real keystore for the store
             signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
