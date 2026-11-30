@@ -10,6 +10,10 @@ on:
         description: Also build the Android APK
         type: boolean
         default: false
+      bloat:
+        description: Also report what takes space in each binary (slow, rebuilds unstripped)
+        type: boolean
+        default: false
 
 defaults:
   run:
@@ -20,8 +24,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # 22.04 keeps the glibc requirement low, so the binary starts on older distros
+        os: [ubuntu-22.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # a static C runtime means Windows needs no VC++ redistributable
+      RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
     steps:
       - uses: dtolnay/rust-toolchain@stable
 
@@ -44,13 +52,56 @@ jobs:
         run: |
           EXT=""
           [ "$RUNNER_OS" = "Windows" ] && EXT=".exe"
+          mkdir bin
+          cp "src/target/release/wauther$EXT" "bin/wauther-$RUNNER_OS$EXT"
+
+      # the release ships compressed archives; the raw binary stays in bin/ for the size report
+      - name: Package
+        run: |
           mkdir dist
-          cp "src/target/release/wauther$EXT" "dist/wauther-$RUNNER_OS$EXT"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            (cd bin && 7z a -tzip "../dist/wauther-Windows.zip" "wauther-Windows.exe")
+          else
+            tar -C bin -cJf "dist/wauther-$RUNNER_OS.tar.xz" "wauther-$RUNNER_OS"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: wauther-${{ runner.os }}
           path: dist/*
+
+      # cargo-bloat reads symbols, so the strip setting is switched off for this build only
+      - name: Install cargo-bloat
+        if: inputs.bloat
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-bloat
+
+      - name: Size report
+        if: inputs.bloat
+        working-directory: src
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: "false"
+        run: |
+          mkdir -p ../reports
+          {
+            echo "## $RUNNER_OS binary: $(du -h ../bin/* | cut -f1), archive: $(du -h ../dist/* | cut -f1)"
+            echo '### By crate'
+            echo '```'
+            cargo bloat --release --crates -n 40
+            echo '```'
+            echo '### By function'
+            echo '```'
+            cargo bloat --release -n 30
+            echo '```'
+          } | tee ../reports/bloat-$RUNNER_OS.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload size report
+        if: inputs.bloat
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloat-${{ runner.os }}
+          path: reports/*
 
   android:
     if: inputs.android
@@ -106,6 +157,40 @@ jobs:
           name: wauther-Android
           path: dist/*
 
+      - name: Install cargo-bloat
+        if: inputs.bloat
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-bloat
+
+      # the crate breakdown comes from a host build of the same library, which is close to
+      # the arm64 one; the APK listing shows the real sizes of what ships
+      - name: Size report
+        if: inputs.bloat
+        working-directory: src/platform-android
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: "false"
+        run: |
+          mkdir -p ../../reports
+          {
+            echo "## Android APK: $(du -h ../../dist/*.apk | cut -f1)"
+            echo '### Largest files in the APK'
+            echo '```'
+            unzip -lv ../../dist/*.apk | sort -k1 -n -r | head -15
+            echo '```'
+            echo '### Rust library by crate (host build)'
+            echo '```'
+            (cd ffi && cargo bloat --release --crates -n 40)
+            echo '```'
+          } | tee ../../reports/bloat-Android.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload size report
+        if: inputs.bloat
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloat-Android
+          path: reports/*
+
   draft:
     needs: [build, android]
     if: ${{ always() && needs.build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.android.result) }}
@@ -113,9 +198,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # only the binaries go into the release, not the size reports
       - uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: wauther-*
           merge-multiple: true
 
       - name: Create draft release
@@ -124,3 +211,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
         run: gh release create "$TAG" dist/* --draft --target main --title "$TAG"
+ 
