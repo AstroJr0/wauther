@@ -24,9 +24,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # 22.04 keeps the glibc requirement low, so the binary starts on older distros
         os: [ubuntu-22.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     env:
+      # a static C runtime means Windows needs no VC++ redistributable
       RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
     steps:
       - uses: dtolnay/rust-toolchain@stable
@@ -53,6 +55,7 @@ jobs:
           mkdir bin
           cp "src/target/release/wauther$EXT" "bin/wauther-$RUNNER_OS$EXT"
 
+      # the release ships compressed archives; the raw binary stays in bin/ for the size report
       - name: Package
         run: |
           mkdir dist
@@ -67,6 +70,7 @@ jobs:
           name: wauther-${{ runner.os }}
           path: dist/*
 
+      # cargo-bloat reads symbols, so the strip setting is switched off for this build only
       - name: Install cargo-bloat
         if: inputs.bloat
         uses: taiki-e/install-action@v2
@@ -127,6 +131,8 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release
 
+      # the release build is stripped, which removes the metadata UniFFI reads;
+      # a plain host build keeps it, and it is the same for every target
       - name: Generate the Kotlin bindings
         working-directory: src/platform-android/ffi
         run: |
@@ -137,6 +143,7 @@ jobs:
             --out-dir ../app/src/main/java \
             --no-format
 
+      # the keystore lives in repository secrets as base64; without it the APK is debug-signed
       - name: Restore signing key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
@@ -170,7 +177,9 @@ jobs:
         with:
           tool: cargo-bloat
 
-            - name: Size report
+      # the crate breakdown comes from a host build of the same library, which is close to
+      # the arm64 one; the APK listing shows the real sizes of what ships
+      - name: Size report
         if: inputs.bloat
         working-directory: src/platform-android
         env:
@@ -203,6 +212,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      # only the binaries go into the release, not the size reports
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -215,3 +225,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
         run: gh release create "$TAG" dist/* --draft --target main --title "$TAG"
+        
