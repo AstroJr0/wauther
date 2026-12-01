@@ -16,7 +16,7 @@ target/
 build/
 .gradle/
 wauther.jks
-*/wauther.jks
+**/wauther.jks
 
 # Editor directories and files
 .vscode/*
