@@ -14,13 +14,17 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    #[command(about = "Open the app (the default)")]
+    #[command(about = "Open the app")]
     Run,
     #[command(about = "Save a key to the vault")]
     Add(AddArgs),
-    #[command(about = "Show where the vault file lives, or move it")]
+    #[command(about = "Encrypt the vault as the key is kept in the system keyring")]
+    Encrypt,
+    #[command(about = "Turn the vault back into plain JSON")]
+    Decrypt,
+    #[command(about = "Either show where the vault file lives or move it")]
     Path {
-        #[arg(help = "The new vault file; omit to show the current one")]
+        #[arg(help = "The new vault file w omit to show the current one")]
         path: Option<PathBuf>,
     },
 }
@@ -29,7 +33,7 @@ enum Command {
 struct AddArgs {
     #[arg(value_name = "NAME", help = "Name of the key")]
     name_arg: Option<String>,
-    #[arg(value_name = "KEY", help = "The secret, or an otpauth:// URI")]
+    #[arg(value_name = "KEY", help = "The secret or an otpauth:// URI")]
     key_arg: Option<String>,
     #[arg(short, long, value_name = "NAME", help = "Name of the key")]
     name: Option<String>,
@@ -37,11 +41,11 @@ struct AddArgs {
         short,
         long,
         value_name = "KEY",
-        help = "The secret, or an otpauth:// URI"
+        help = "The secret or an otpauth:// URI"
     )]
     key: Option<String>,
     #[arg(
-        help = "Take the key from an otpauth:// URI; the name comes from it unless given",
+        help = "Take the key from an otpauth:// URI. the name comes from it unless given",
         short = 'u',
         long = "from-uri",
         value_name = "URI",
@@ -98,6 +102,21 @@ impl Cli {
                     Add::Uri { uri, name } => vault.add_uri(&uri, name.as_deref())?,
                 };
                 println!("Added \"{name}\".");
+                Ok(None)
+            }
+            Some(Command::Encrypt) => {
+                let mut vault = Vault::open_default()?;
+                vault.encrypt()?;
+                println!("The vault is encrypted. Now the keys live in the system keyring.");
+                Ok(None)
+            }
+            Some(Command::Decrypt) => {
+                let mut vault = Vault::open_default()?;
+                vault.decrypt()?;
+                println!("The vault is plain JSON again.");
+                println!(
+                    "Warning: your secrets are now readable by ANYTHING that can read the file."
+                );
                 Ok(None)
             }
             Some(Command::Path { path }) => {
@@ -240,6 +259,19 @@ mod tests {
     #[test]
     fn no_command_is_allowed() {
         assert!(parse(&[]).unwrap().command.is_none());
+    }
+
+    #[test]
+    fn encrypt_and_decrypt_take_no_arguments() {
+        assert!(matches!(
+            parse(&["encrypt"]).unwrap().command,
+            Some(Command::Encrypt)
+        ));
+        assert!(matches!(
+            parse(&["decrypt"]).unwrap().command,
+            Some(Command::Decrypt)
+        ));
+        assert!(parse(&["encrypt", "now"]).is_err());
     }
 
     #[test]
