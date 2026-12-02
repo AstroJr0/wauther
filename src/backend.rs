@@ -340,7 +340,7 @@ type Entries = IndexMap<String, String>;
 
 // file layout when its encrypted:
 //   MAGIC | version | flags | nonce (12 bytes) | ChaCha20-Poly1305 ciphertext
-// the first three fields are authenticated as AAD 
+// the first three fields are authenticated as AAD
 // thats why editing them breaks decryption
 const MAGIC: &[u8] = b"WAUTHER";
 const VERSION: u8 = 1;
@@ -464,7 +464,7 @@ mod crypt {
     }
 }
 
-// the vault file: plain JSON, or encrypted when it starts with MAGIC 
+// the vault file: plain JSON, or encrypted when it starts with MAGIC
 fn read_vault(path: &Path) -> Result<(Entries, bool), Error> {
     let data = match fs::read(path) {
         Ok(data) => data,
