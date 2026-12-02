@@ -1,8 +1,34 @@
-use gpui::{IntoElement, div, prelude::*, px};
+use gpui::{Context, IntoElement, div, prelude::*, px};
 
+use super::icon::{Icon, icon};
 use super::theme::{self as t, u};
+use crate::ui::Wauther;
 
-pub fn view(s: f32) -> impl IntoElement {
+// the title and a lock that turns vault encryption on or off
+pub fn view(s: f32, encrypted: bool, cx: &mut Context<Wauther>) -> impl IntoElement {
+    let lock = div()
+        .id("lock")
+        .absolute()
+        .top(u(s, 10.0))
+        .right(u(s, 12.0))
+        .size(u(s, 40.0))
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .hover(|st| st.bg(t::tint(0xffffff, 0.08)))
+        .on_click(cx.listener(|this, _, _, cx| this.toggle_encryption(cx)))
+        .child(icon(
+            if encrypted {
+                Icon::Lock
+            } else {
+                Icon::LockOpen
+            },
+            s, 24.0,
+            t::color(if encrypted { t::PRIMARY } else { t::TEXT_2 }),
+        ));
+
     div()
         .absolute()
         .top(px(0.0))
@@ -15,4 +41,5 @@ pub fn view(s: f32) -> impl IntoElement {
         .text_size(u(s, 30.0))
         .text_color(t::color(t::TEXT))
         .child("WAuther")
+        .child(lock)
 }
