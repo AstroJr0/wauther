@@ -10,6 +10,8 @@ pub enum Icon {
     Close,
     Eye,
     EyeOff,
+    Lock,
+    LockOpen,
 }
 
 impl Icon {
@@ -20,6 +22,8 @@ impl Icon {
             Icon::Close => '\u{e5cd}',
             Icon::Eye => '\u{e8f4}',
             Icon::EyeOff => '\u{e8f5}',
+            Icon::Lock => '\u{e897}',
+            Icon::LockOpen => '\u{e898}',
         }
     }
 }
@@ -38,7 +42,7 @@ pub fn icon(kind: Icon, s: f32, size: f32, color: Rgba) -> impl gpui::IntoElemen
         .child(kind.glyph().to_string())
 }
 
-// a filled wedge of a circle; sweep 1.0 is the whole disc, starting at 12 o'clock
+// a filled wedge of a circle. sweep 1.0 is the whole disc, starting at 12 o'clock
 pub fn wedge(window: &mut Window, c: Point<Pixels>, r: Pixels, sweep: f32, color: Rgba) {
     if sweep <= 0.0 {
         return;
