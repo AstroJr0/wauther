@@ -137,7 +137,7 @@ impl Wauther {
         });
     }
 
-    // the copied row lights up briefly, since desktops show no system confirmation
+    // the copied row lights up briefly since desktops show no system confirmation
     pub fn copy(&mut self, name: &str, index: usize, cx: &mut Context<Self>) {
         if let Some(item) = self.items().into_iter().find(|i| i.name == name) {
             cx.write_to_clipboard(ClipboardItem::new_string(item.code));
@@ -241,6 +241,20 @@ impl Wauther {
         cx.notify();
     }
 
+    // flips vault encryption. the key lives in the system keyring
+    pub fn toggle_encryption(&mut self, cx: &mut Context<Self>) {
+        let result = if self.vault.is_encrypted() {
+            self.vault.decrypt().map(|()| "Vault is plain JSON")
+        } else {
+            self.vault.encrypt().map(|()| "Vault encrypted")
+        };
+        match result {
+            Ok(text) => self.show_toast(text.to_owned(), false),
+            Err(e) => self.show_toast(sentence(&e.to_string()), false),
+        }
+        cx.notify();
+    }
+
     pub fn open_prompt(&mut self, cx: &mut Context<Self>) {
         if self.held.is_none() {
             self.sheet.open = true;
@@ -284,6 +298,7 @@ impl Wauther {
         cx.notify();
     }
 
+    // simple keybinds 
     fn key(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let key = ev.keystroke.key.as_str();
         let m = &ev.keystroke.modifiers;
@@ -341,7 +356,7 @@ impl Wauther {
         cx.notify();
     }
 
-    // steps every animation toward its target; true while anything is still moving
+    // steps every animation toward its target. its true while anything is still moving
     fn advance(&mut self, dt: f32, now: Instant, items: &[Item]) -> bool {
         let step = dt / t::MORPH;
         let mut moving = false;
@@ -549,7 +564,7 @@ impl Render for Wauther {
             .font_family("Dangrek")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
-            .child(header::view(s))
+            .child(header::view(s, self.vault.is_encrypted(), cx))
             .child(
                 div()
                     .absolute()
