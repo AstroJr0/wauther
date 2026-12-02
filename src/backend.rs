@@ -33,6 +33,8 @@ pub enum Error {
     NoDataDir,
     #[error("{}: {source}", .path.display())]
     Io { path: PathBuf, source: io::Error },
+    #[error("{0}")]
+    Crypt(String),
     #[error("{}: {source}", .path.display())]
     Json {
         path: PathBuf,
@@ -335,6 +337,178 @@ fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
 
 type Entries = IndexMap<String, String>;
 
+// file layout when encrypted:
+//   MAGIC | version | flags | nonce (12 bytes) | ChaCha20-Poly1305 ciphertext
+// the first three fields are authenticated as AAD, so editing them breaks decryption
+const MAGIC: &[u8] = b"WAUTHER";
+const VERSION: u8 = 1;
+const FLAGS: u8 = 0;
+
+#[cfg(feature = "encrypt")]
+mod crypt {
+    use chacha20poly1305::aead::{Aead, KeyInit, OsRng, Payload};
+    use chacha20poly1305::{AeadCore, ChaCha20Poly1305, Key};
+    use zeroize::Zeroizing;
+
+    use super::{Error, FLAGS, MAGIC, VERSION};
+
+    const HEADER: usize = MAGIC.len() + 2;
+    const NONCE: usize = 12;
+
+    fn fail(what: &str, error: impl std::fmt::Display) -> Error {
+        Error::Crypt(format!("{what}: {error}"))
+    }
+
+    fn header() -> [u8; HEADER] {
+        let mut out = [0; HEADER];
+        out[..MAGIC.len()].copy_from_slice(MAGIC);
+        out[MAGIC.len()] = VERSION;
+        out[MAGIC.len() + 1] = FLAGS;
+        out
+    }
+
+    // says what went wrong with the keyring, since the fix differs for each
+    fn keyring_error(error: keyring::Error) -> Error {
+        let hint = match &error {
+            keyring::Error::NoStorageAccess(_) | keyring::Error::PlatformFailure(_) => {
+                "is the keyring locked, or is no Secret Service running (gnome-keyring, kwallet)?"
+            }
+            _ => "the system keyring refused the request",
+        };
+        Error::Crypt(format!("{hint} ({error})"))
+    }
+
+    // the random key lives in the OS keyring, never next to the vault
+    fn key(create: bool) -> Result<Key, Error> {
+        let entry = keyring::Entry::new("wauther", "vault-key").map_err(keyring_error)?;
+        match entry.get_secret().map(Zeroizing::new) {
+            Ok(bytes) => <[u8; 32]>::try_from(bytes.as_slice())
+                .map(Key::from)
+                .map_err(|_| Error::Crypt("the keyring holds a malformed vault key".to_owned())),
+            Err(keyring::Error::NoEntry) if create => {
+                let key = ChaCha20Poly1305::generate_key(&mut OsRng);
+                entry.set_secret(&key).map_err(keyring_error)?;
+                Ok(key)
+            }
+            Err(keyring::Error::NoEntry) => Err(Error::Crypt(
+                "this vault is encrypted but its key isn't in the system keyring. \
+                 If you have a plain backup, use that"
+                    .to_owned(),
+            )),
+            Err(e) => Err(keyring_error(e)),
+        }
+    }
+
+    pub fn seal(plain: &[u8]) -> Result<Vec<u8>, Error> {
+        let cipher = ChaCha20Poly1305::new(&key(true)?);
+        let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
+        let header = header();
+        let sealed = cipher
+            .encrypt(
+                &nonce,
+                Payload {
+                    msg: plain,
+                    aad: &header,
+                },
+            )
+            .map_err(|e| fail("can't encrypt the vault", e))?;
+        let mut out = Vec::with_capacity(HEADER + NONCE + sealed.len());
+        out.extend_from_slice(&header);
+        out.extend_from_slice(&nonce);
+        out.extend_from_slice(&sealed);
+        Ok(out)
+    }
+
+    pub fn open(data: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
+        if data.len() < HEADER + NONCE {
+            return Err(Error::Crypt("the vault file is truncated".to_owned()));
+        }
+        let (header, rest) = data.split_at(HEADER);
+        if header[MAGIC.len()] != VERSION || header[MAGIC.len() + 1] != FLAGS {
+            return Err(Error::Crypt(
+                "this vault was made by a newer WAuther; update the app".to_owned(),
+            ));
+        }
+        let (nonce, sealed) = rest.split_at(NONCE);
+        ChaCha20Poly1305::new(&key(false)?)
+            .decrypt(
+                nonce.into(),
+                Payload {
+                    msg: sealed,
+                    aad: header,
+                },
+            )
+            .map(Zeroizing::new)
+            .map_err(|_| {
+                Error::Crypt("can't decrypt the vault: wrong key or damaged file".to_owned())
+            })
+    }
+}
+
+#[cfg(not(feature = "encrypt"))]
+mod crypt {
+    use super::Error;
+
+    fn unsupported() -> Error {
+        Error::Crypt("encryption needs the desktop build".to_owned())
+    }
+
+    pub fn seal(_: &[u8]) -> Result<Vec<u8>, Error> {
+        Err(unsupported())
+    }
+
+    pub fn open(_: &[u8]) -> Result<Vec<u8>, Error> {
+        Err(unsupported())
+    }
+}
+
+// the vault file: plain JSON, or encrypted when it starts with MAGIC
+fn read_vault(path: &Path) -> Result<(Entries, bool), Error> {
+    let data = match fs::read(path) {
+        Ok(data) => data,
+        Err(source) if source.kind() == io::ErrorKind::NotFound => {
+            return Ok((Entries::new(), false));
+        }
+        Err(source) => {
+            return Err(Error::Io {
+                path: path.to_owned(),
+                source,
+            });
+        }
+    };
+    // anything starting with MAGIC must decrypt; it is never retried as JSON
+    let encrypted = data.starts_with(MAGIC);
+    let plain;
+    let text: &[u8] = if encrypted {
+        plain = crypt::open(&data)?;
+        &plain
+    } else {
+        &data
+    };
+    if text.iter().all(u8::is_ascii_whitespace) {
+        return Ok((Entries::new(), encrypted));
+    }
+    let entries = serde_json::from_slice(text).map_err(|source| Error::Json {
+        path: path.to_owned(),
+        source,
+    })?;
+    Ok((entries, encrypted))
+}
+
+fn write_vault(path: &Path, entries: &Entries, encrypted: bool) -> Result<(), Error> {
+    if !encrypted {
+        return write_json(path, entries);
+    }
+    let json = serde_json::to_vec_pretty(entries).map_err(|source| Error::Json {
+        path: path.to_owned(),
+        source,
+    })?;
+    write_private(path, &crypt::seal(&json)?).map_err(|source| Error::Io {
+        path: path.to_owned(),
+        source,
+    })
+}
+
 // what the UI shows for one key; `expires` is unix milliseconds
 #[derive(Debug)]
 pub struct Row<'a> {
@@ -351,13 +525,18 @@ pub struct Row<'a> {
 pub struct Vault {
     path: PathBuf,
     entries: Entries,
+    encrypted: bool,
 }
 
 impl Vault {
     pub fn open(path: impl Into<PathBuf>) -> Result<Self, Error> {
         let path = path.into();
-        let entries = read_json(&path)?;
-        Ok(Self { path, entries })
+        let (entries, encrypted) = read_vault(&path)?;
+        Ok(Self {
+            path,
+            entries,
+            encrypted,
+        })
     }
 
     pub fn open_default() -> Result<Self, Error> {
@@ -444,8 +623,27 @@ impl Vault {
     fn change(&mut self, edit: impl FnOnce(&mut Entries)) -> Result<(), Error> {
         let mut entries = self.entries.clone();
         edit(&mut entries);
-        write_json(&self.path, &entries)?;
+        write_vault(&self.path, &entries, self.encrypted)?;
         self.entries = entries;
+        Ok(())
+    }
+
+    pub fn is_encrypted(&self) -> bool {
+        self.encrypted
+    }
+
+    // the key is created in the system keyring on first use
+    pub fn encrypt(&mut self) -> Result<(), Error> {
+        self.set_encrypted(true)
+    }
+
+    pub fn decrypt(&mut self) -> Result<(), Error> {
+        self.set_encrypted(false)
+    }
+
+    fn set_encrypted(&mut self, encrypted: bool) -> Result<(), Error> {
+        write_vault(&self.path, &self.entries, encrypted)?;
+        self.encrypted = encrypted;
         Ok(())
     }
 }
@@ -849,6 +1047,7 @@ mod tests {
         let mut vault = Vault {
             path: blocked,
             entries: Entries::new(),
+            encrypted: false,
         };
 
         assert!(vault.add("a", "GEZDGNBV").is_err());
