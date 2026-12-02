@@ -25,7 +25,8 @@ pub fn view(s: f32, encrypted: bool, cx: &mut Context<Wauther>) -> impl IntoElem
             } else {
                 Icon::LockOpen
             },
-            s, 24.0,
+            s,
+            24.0,
             t::color(if encrypted { t::PRIMARY } else { t::TEXT_2 }),
         ));
 

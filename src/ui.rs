@@ -298,7 +298,7 @@ impl Wauther {
         cx.notify();
     }
 
-    // simple keybinds 
+    // simple keybinds
     fn key(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let key = ev.keystroke.key.as_str();
         let m = &ev.keystroke.modifiers;
