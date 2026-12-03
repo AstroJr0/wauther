@@ -20,7 +20,7 @@ pub struct Held {
     pub reveal: bool,
 }
 
-// `vh` is the window height in design pixels; the card always settles in the middle of it
+// `vh` is the window height in design pixels. the card always settles in the middle of it
 pub fn view(h: &Held, item: &Item, vh: f32, s: f32, cx: &mut Context<Wauther>) -> impl IntoElement {
     let e = t::ease(h.p);
     let top = lerp(h.from_top, vh / 2.0 - t::CARD_H / 2.0, e);
@@ -101,7 +101,13 @@ pub fn view(h: &Held, item: &Item, vh: f32, s: f32, cx: &mut Context<Wauther>) -
         .h(u(s, height))
         .overflow_hidden()
         .occlude()
-        .shadow_lg()
+        // the shadow grows with the card and fades back out with it. so nothing pops on landing
+        .shadow(vec![gpui::BoxShadow {
+            color: gpui::hsla(0.0, 0.0, 0.0, 0.5 * e),
+            offset: gpui::point(px(0.0), u(s, 8.0)),
+            blur_radius: u(s, 28.0),
+            spread_radius: px(0.0),
+        }])
         .opacity(alpha)
         .rounded_tl(u(s, rt))
         .rounded_tr(u(s, rt))
