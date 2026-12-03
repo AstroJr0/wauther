@@ -4,7 +4,7 @@ use super::icon::{Icon, icon};
 use super::theme::{self as t, u};
 use crate::ui::Wauther;
 
-// the title and a lock that turns vault encryption on or off
+// the title, and a lock that turns vault encryption on or off
 pub fn view(s: f32, encrypted: bool, cx: &mut Context<Wauther>) -> impl IntoElement {
     let lock = div()
         .id("lock")
@@ -21,9 +21,9 @@ pub fn view(s: f32, encrypted: bool, cx: &mut Context<Wauther>) -> impl IntoElem
         .on_click(cx.listener(|this, _, _, cx| this.toggle_encryption(cx)))
         .child(icon(
             if encrypted {
-                return Icon::Lock;
+                Icon::Lock
             } else {
-                return Icon::LockOpen;
+                Icon::LockOpen
             },
             s,
             24.0,

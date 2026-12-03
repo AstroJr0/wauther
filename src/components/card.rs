@@ -5,7 +5,7 @@ use super::item::{self, Item};
 use super::theme::{self as t, lerp, u};
 use crate::ui::Wauther;
 
-// the row that morphed into the info card, and where its slot was
+// the row that morphed into the info card and where its slot was
 #[derive(Clone)]
 pub struct Held {
     pub name: String,
@@ -101,12 +101,13 @@ pub fn view(h: &Held, item: &Item, vh: f32, s: f32, cx: &mut Context<Wauther>) -
         .h(u(s, height))
         .overflow_hidden()
         .occlude()
-        // the shadow grows with the card and fades back out with it. so nothing pops on landing
+        // the shadow grows with the card and fades back out with it so nothing pops on landing
         .shadow(vec![gpui::BoxShadow {
             color: gpui::hsla(0.0, 0.0, 0.0, 0.5 * e),
             offset: gpui::point(px(0.0), u(s, 8.0)),
             blur_radius: u(s, 28.0),
             spread_radius: px(0.0),
+            inset: false,
         }])
         .opacity(alpha)
         .rounded_tl(u(s, rt))

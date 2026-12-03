@@ -2,9 +2,9 @@ use std::f32::consts::{PI, TAU};
 
 use gpui::{PathBuilder, Pixels, Point, Rgba, Window, canvas, point, prelude::*};
 
-use super::theme::{self as t, u};
+use super::theme::u;
 
-// every icon is drawn with paths where the app ships no icon font
+// every icon is drawn with paths so the app ships no icon font
 #[derive(Clone, Copy)]
 pub enum Icon {
     Trash,
@@ -19,7 +19,7 @@ pub enum Icon {
 // points in a 24 x 24 box
 type Pts = Vec<(f32, f32)>;
 
-// one path, each contour its own sub-path. And a contour nested in another cuts a hole
+// one path, each contour its own sub-path. a contour nested in another cuts a hole
 fn fill(window: &mut Window, o: Point<Pixels>, w: Pixels, contours: &[Pts], color: Rgba) {
     let at = |(x, y): (f32, f32)| point(o.x + w * (x / 24.0), o.y + w * (y / 24.0));
     let mut path = PathBuilder::fill();
@@ -41,7 +41,7 @@ fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Pts {
     vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 }
 
-// a straight stroke of width `w`, as a thin rectangle which mimics the slot
+// a straight stroke of width `w` as a thin rectangle
 fn bar(a: (f32, f32), b: (f32, f32), w: f32) -> Pts {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len = (dx * dx + dy * dy).sqrt();
@@ -97,7 +97,7 @@ fn reversed(mut pts: Pts) -> Pts {
     pts
 }
 
-// the outline of an eye with a pupil; nonzero and even-odd both leave the ring and pupil filled
+// the outline of an eye with a pupil. nonzero and even-odd both leave the ring and pupil filled
 fn eye(window: &mut Window, o: Point<Pixels>, w: Pixels, color: Rgba) {
     let outer = join(
         curve((2.0, 12.0), (12.0, -2.0), (22.0, 12.0), 16),
@@ -173,7 +173,7 @@ pub fn icon(kind: Icon, s: f32, size: f32, color: Rgba) -> impl gpui::IntoElemen
     .size(u(s, size))
 }
 
-// a filled wedge of a circle. sweep 1.0 is the whole disc starting at 12 o'clock
+// a filled wedge of a circle. sweep 1.0 is the whole disc, starting at 12 o'clock
 pub fn wedge(window: &mut Window, c: Point<Pixels>, r: Pixels, sweep: f32, color: Rgba) {
     if sweep <= 0.0 {
         return;
