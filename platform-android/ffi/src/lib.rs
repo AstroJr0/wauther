@@ -5,7 +5,7 @@ uniffi::setup_scaffolding!();
 // the desktop core which is shared as it is. 
 // the parts only the desktop uses stay unused here
 #[path = "../../../src/backend.rs"]
-#[allow(dead_code)]
+#[allow(dead_code, unexpected_cfgs)]
 mod backend;
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -22,7 +22,7 @@ impl From<backend::Error> for VaultError {
     }
 }
 
-// what the UI shows for one key; `expires` is unix milliseconds
+// what the UI shows for one key. `expires` is unix milliseconds
 #[derive(uniffi::Record)]
 pub struct Entry {
     pub name: String,
@@ -67,7 +67,7 @@ impl Vault {
         Ok(self.lock().add(&name, &key)?)
     }
 
-    // a blank name falls back to the one in the URI; returns the name used
+    // a blank name falls back to the one in the URI. it returns the name used
     pub fn add_uri(&self, uri: String, name: String) -> Result<String, VaultError> {
         Ok(self.lock().add_uri(&uri, Some(&name))?)
     }
