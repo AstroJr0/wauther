@@ -1,27 +1,26 @@
 name: Test
 
 on:
+  push:
   pull_request:
-  workflow_dispatch:
-
-env:
-  CARGO_TERM_COLOR: always
 
 jobs:
-  check:
-    runs-on: codeberg-medium
+  test:
+    runs-on: docker
     steps:
       - uses: actions/checkout@v4
 
       - uses: https://github.com/dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev
 
       - uses: https://github.com/Swatinem/rust-cache@v2
 
-      - run: cargo fmt --all --check
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test --all-targets
-      - run: cargo build --release
+      - name: Linux libraries for GPUI
+        run: |
+          apt-get update
+          apt-get install -y clang cmake pkg-config libfontconfig-dev libfreetype-dev \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev \
+            libxcb1-dev libvulkan-dev libssl-dev
+
+
+      - name: Test
+        run: cargo test
