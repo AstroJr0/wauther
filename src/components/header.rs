@@ -20,8 +20,11 @@ pub fn view(s: f32, encrypted: bool, cx: &mut Context<Wauther>) -> impl IntoElem
         .hover(|st| st.bg(t::tint(0xffffff, 0.08)))
         .on_click(cx.listener(|this, _, _, cx| this.toggle_encryption(cx)))
         .child(icon(
-            if encrypted { return Icon::Lock; } 
-            else { return Icon::LockOpen; },
+            if encrypted {
+                return Icon::Lock;
+            } else {
+                return Icon::LockOpen;
+            },
             s,
             24.0,
             t::color(if encrypted { t::PRIMARY } else { t::TEXT_2 }),
