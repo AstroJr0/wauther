@@ -19,7 +19,7 @@ use crate::components::{header, scrim};
 pub fn run(vault: Vault) -> Result<(), String> {
     gpui::application().run(move |cx: &mut App| {
         cx.text_system()
-            .add_fonts(vec![Cow::Borrowed(t::FONT), Cow::Borrowed(t::ICONS)])
+            .add_fonts(vec![Cow::Borrowed(t::FONT)])
             .expect("fonts failed to load");
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
@@ -241,7 +241,7 @@ impl Wauther {
         cx.notify();
     }
 
-    // flips vault encryption. the key lives in the system keyring
+    // flips vault encryption; the key lives in the system keyring
     pub fn toggle_encryption(&mut self, cx: &mut Context<Self>) {
         let result = if self.vault.is_encrypted() {
             self.vault.decrypt().map(|()| "Vault is plain JSON")
@@ -298,7 +298,6 @@ impl Wauther {
         cx.notify();
     }
 
-    // simple keybinds
     fn key(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let key = ev.keystroke.key.as_str();
         let m = &ev.keystroke.modifiers;
@@ -356,7 +355,7 @@ impl Wauther {
         cx.notify();
     }
 
-    // steps every animation toward its target. its true while anything is still moving
+    // steps every animation toward its target; true while anything is still moving
     fn advance(&mut self, dt: f32, now: Instant, items: &[Item]) -> bool {
         let step = dt / t::MORPH;
         let mut moving = false;
