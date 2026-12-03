@@ -29,7 +29,7 @@ pub enum Error {
     Duplicate(String),
     #[error("no key named \"{0}\"")]
     NotFound(String),
-    #[error("can't find a place to keep data within this system")]
+    #[error("can't find a place to keep data on this system")]
     NoDataDir,
     #[error("{}: {source}", .path.display())]
     Io { path: PathBuf, source: io::Error },
@@ -87,7 +87,7 @@ impl Key {
             return Err(Error::InvalidSecret);
         }
         if !(1..=9).contains(&digits) {
-            return Err(Error::InvalidSettings("digits must be 1 - 9"));
+            return Err(Error::InvalidSettings("digits must be 1 to 9"));
         }
         if period == 0 {
             return Err(Error::InvalidSettings("period must be above 0"));
@@ -100,7 +100,7 @@ impl Key {
         })
     }
 
-    // bare base32 secret or a full otpauth:// URI
+    // a bare base32 secret or a full otpauth:// URI
     fn parse(input: &str) -> Result<Self, Error> {
         let input = input.trim();
         if strip_scheme(input).is_some() {
@@ -119,8 +119,7 @@ impl Key {
         self.period - unix % self.period
     }
 
-    // the bare secret when every setting is the default
-    // so the vault stays readable
+    // the bare secret when every setting is the default, so the vault stays readable
     fn to_stored(&self) -> String {
         let secret = base32_encode(&self.secret);
         if self.algorithm == Algorithm::Sha1
@@ -176,7 +175,7 @@ fn strip_scheme(input: &str) -> Option<&str> {
 }
 
 impl Uri {
-    // the name is the label with the issuer in front, if the label has no ":" of its own
+    // the name is the label, with the issuer in front if the label has no ":" of its own
     fn parse(uri: &str) -> Result<Self, Error> {
         let bad = |why: &str| Error::InvalidUri(why.to_owned());
 
@@ -248,7 +247,7 @@ fn percent_decode(input: &str) -> Option<String> {
 
 const BASE32: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-// ignores case, whitespace, dashes and padding as pasted secrets are often grouped
+// ignores case, whitespace, dashes and padding, as pasted secrets are often grouped
 fn base32_decode(input: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(input.len() * 5 / 8);
     let (mut buffer, mut bits) = (0_u32, 0_u32);
@@ -314,7 +313,7 @@ fn write_json(path: &Path, value: &impl Serialize) -> Result<(), Error> {
     })
 }
 
-// writes to a temporary file first so that a crash can't leave half a file -> owner-only on unix (scope)
+// writes to a temp file first so a crash can't leave half a file; owner-only on unix
 fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
     if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
         fs::create_dir_all(dir)?;
@@ -338,10 +337,9 @@ fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
 
 type Entries = IndexMap<String, String>;
 
-// file layout when its encrypted:
+// file layout when encrypted:
 //   MAGIC | version | flags | nonce (12 bytes) | ChaCha20-Poly1305 ciphertext
-// the first three fields are authenticated as AAD
-// thats why editing them breaks decryption
+// the first three fields are authenticated as AAD, so editing them breaks decryption
 const MAGIC: &[u8] = b"WAUTHER";
 const VERSION: u8 = 1;
 const FLAGS: u8 = 0;
@@ -369,7 +367,7 @@ mod crypt {
         out
     }
 
-    // outputs what went wrong with the keyring since the fix differs for each
+    // says what went wrong with the keyring, since the fix differs for each
     fn keyring_error(error: keyring::Error) -> Error {
         let hint = match &error {
             keyring::Error::NoStorageAccess(_) | keyring::Error::PlatformFailure(_) => {
@@ -380,7 +378,7 @@ mod crypt {
         Error::Crypt(format!("{hint} ({error})"))
     }
 
-    // the random key lives in the OS keyring that never nexts to the vault
+    // the random key lives in the OS keyring, never next to the vault
     fn key(create: bool) -> Result<Key, Error> {
         let entry = keyring::Entry::new("wauther", "vault-key").map_err(keyring_error)?;
         match entry.get_secret().map(Zeroizing::new) {
@@ -394,7 +392,7 @@ mod crypt {
             }
             Err(keyring::Error::NoEntry) => Err(Error::Crypt(
                 "this vault is encrypted but its key isn't in the system keyring. \
-                 If you have a plain backup, please use that"
+                 If you have a plain backup, use that"
                     .to_owned(),
             )),
             Err(e) => Err(keyring_error(e)),
@@ -428,7 +426,7 @@ mod crypt {
         let (header, rest) = data.split_at(HEADER);
         if header[MAGIC.len()] != VERSION || header[MAGIC.len() + 1] != FLAGS {
             return Err(Error::Crypt(
-                "this vault was made by a newer WAuther. Please update the app".to_owned(),
+                "this vault was made by a newer WAuther; update the app".to_owned(),
             ));
         }
         let (nonce, sealed) = rest.split_at(NONCE);
@@ -442,7 +440,7 @@ mod crypt {
             )
             .map(Zeroizing::new)
             .map_err(|_| {
-                Error::Crypt("cannot decrypt the vault: wrong key or damaged file".to_owned())
+                Error::Crypt("can't decrypt the vault: wrong key or damaged file".to_owned())
             })
     }
 }
@@ -478,7 +476,7 @@ fn read_vault(path: &Path) -> Result<(Entries, bool), Error> {
             });
         }
     };
-    // anything starting with MAGIC must decrypt. it is never retried as JSON
+    // anything starting with MAGIC must decrypt; it is never retried as JSON
     let encrypted = data.starts_with(MAGIC);
     let plain;
     let text: &[u8] = if encrypted {
@@ -511,7 +509,7 @@ fn write_vault(path: &Path, entries: &Entries, encrypted: bool) -> Result<(), Er
     })
 }
 
-// what the UI shows for one key. `expires` is unix milliseconds
+// what the UI shows for one key; `expires` is unix milliseconds
 #[derive(Debug)]
 pub struct Row<'a> {
     pub name: &'a str,
@@ -564,7 +562,7 @@ impl Vault {
         })
     }
 
-    // a blank `name` falls back to the one in the URI that returns the name used
+    // a blank `name` falls back to the one in the URI; returns the name used
     pub fn add_uri(&mut self, uri: &str, name: Option<&str>) -> Result<String, Error> {
         let parsed = Uri::parse(uri)?;
         let name = name
@@ -577,7 +575,7 @@ impl Vault {
         Ok(name)
     }
 
-    // puts a removed key back where it was and the secret is stored as it was read
+    // puts a removed key back where it was; the secret is stored as it was read
     pub fn restore(&mut self, index: usize, name: &str, secret: &str) -> Result<(), Error> {
         if self.entries.contains_key(name) {
             return Err(Error::Duplicate(name.to_owned()));
@@ -608,7 +606,7 @@ impl Vault {
                     expires: (unix + key.remaining_at(unix)) * 1000,
                     period: key.period,
                 },
-                // either an unreadable key gets a far expiry or the UI would ask for new codes nonstop
+                // an unreadable key gets a far expiry, or the UI would ask for new codes nonstop
                 Err(_) => Row {
                     name,
                     code: String::new(),
@@ -621,7 +619,7 @@ impl Vault {
             .collect()
     }
 
-    // saves first, so that a failed write leaves the vault as it was
+    // saves first, so a failed write leaves the vault as it was
     fn change(&mut self, edit: impl FnOnce(&mut Entries)) -> Result<(), Error> {
         let mut entries = self.entries.clone();
         edit(&mut entries);
@@ -634,7 +632,7 @@ impl Vault {
         self.encrypted
     }
 
-    // the key is created in the system's keyring on first use
+    // the key is created in the system keyring on first use
     pub fn encrypt(&mut self) -> Result<(), Error> {
         self.set_encrypted(true)
     }
@@ -650,7 +648,7 @@ impl Vault {
     }
 }
 
-// ~/.wauther -> $HOME/.wauther
+// ~/.wauther, where ~ is the user's home on every OS
 fn home() -> Result<PathBuf, Error> {
     dirs::home_dir()
         .map(|dir| dir.join(".wauther"))
