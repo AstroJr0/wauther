@@ -1,8 +1,6 @@
 use gpui::{Pixels, Rgba, px, rgb};
 
 pub const FONT: &[u8] = include_bytes!("font/Dangrek-Regular.ttf");
-pub const ICONS: &[u8] = include_bytes!("font/MaterialSymbolsRounded.ttf");
-pub const ICONS_FAMILY: &str = "Material Symbols Rounded";
 
 pub const SURFACE: u32 = 0x101418;
 pub const CONTAINER: u32 = 0x1d2024;
