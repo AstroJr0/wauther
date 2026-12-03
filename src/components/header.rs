@@ -1,6 +1,6 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
-use super::icon::lock as padlock;
+use super::icon::{Icon, icon};
 use super::theme::{self as t, u};
 use crate::ui::Wauther;
 
@@ -19,10 +19,11 @@ pub fn view(s: f32, encrypted: bool, cx: &mut Context<Wauther>) -> impl IntoElem
         .cursor_pointer()
         .hover(|st| st.bg(t::tint(0xffffff, 0.08)))
         .on_click(cx.listener(|this, _, _, cx| this.toggle_encryption(cx)))
-        .child(padlock(
+        .child(icon(
+            if encrypted { return Icon::Lock; } 
+            else { return Icon::LockOpen; },
             s,
             24.0,
-            !encrypted,
             t::color(if encrypted { t::PRIMARY } else { t::TEXT_2 }),
         ));
 
