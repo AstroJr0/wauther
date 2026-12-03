@@ -12,7 +12,7 @@ pub enum Tab {
     Uri,
 }
 
-// a single-line text field; every character remembers when it was typed so it can rise in
+// a single-line text field. every character remembers when it was typed so it can rise in
 #[derive(Default)]
 pub struct Field {
     pub text: String,
@@ -101,7 +101,7 @@ pub struct PromptView<'a> {
     pub sheet: &'a Sheet,
     // raw morph progress
     pub p: f32,
-    // the info card's progress, which dims the button
+    // the info card's progress which dims the button
     pub card: f32,
     pub enabled: bool,
     pub vw: f32,
@@ -109,7 +109,7 @@ pub struct PromptView<'a> {
     pub now: Instant,
 }
 
-// the + button is the closed state of the prompt: one shape, morphing in place
+// the + button is the closed state of the prompt: one shape that morphs in place
 pub fn view(v: &PromptView, s: f32, cx: &mut Context<Wauther>) -> impl IntoElement {
     let e = t::ease(v.p);
     let fab = (v.vw - t::FAB_MARGIN - t::FAB, v.vh - t::FAB_MARGIN - t::FAB);
@@ -194,7 +194,7 @@ fn form(v: &PromptView, inner: f32, s: f32, cx: &mut Context<Wauther>) -> impl I
                     div()
                         .text_size(u(s, 17.0))
                         .text_color(t::color(t::TEXT))
-                        .child("ADD A KEY"),
+                        .child("Add a Key"),
                 )
                 .child(
                     div()
@@ -291,7 +291,7 @@ fn tabs(sheet: &Sheet, inner: f32, s: f32, cx: &mut Context<Wauther>) -> impl In
                 .bg(t::color(t::OUTLINE_V)),
         )
         .child(
-            // slanted ends, 12% in at the top
+            // slanted ends 12% in at the top
             canvas(
                 |_, _, _| (),
                 move |b, _, window, _| {
@@ -335,7 +335,12 @@ fn field(
     cx: &mut Context<Wauther>,
 ) -> impl IntoElement {
     let chars = f.text.chars().zip(&f.typed).map(|(c, at)| {
-        let p = ((now - *at).as_secs_f32() / t::RISE).clamp(0.0, 1.0);
+        // only the name rises in. the key pop as typed
+        let p = if index == 0 {
+            ((now - *at).as_secs_f32() / t::RISE).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
         let e = t::ease(p);
         div()
             .relative()
