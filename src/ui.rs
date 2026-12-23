@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use gpui::base::{TextSelection, TextSelectionLayer};
 use gpui::{
     App, Bounds, ClipboardItem, Context, FocusHandle, Focusable, IntoElement, KeyDownEvent,
     ScrollHandle, TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, size,
@@ -18,6 +19,7 @@ use crate::components::{header, scrim};
 
 pub fn run(vault: Vault) -> Result<(), String> {
     gpui::application().run(move |cx: &mut App| {
+        gpui::base::init(cx);
         cx.text_system()
             .add_fonts(vec![Cow::Borrowed(t::FONT)])
             .expect("fonts failed to load");
@@ -73,6 +75,11 @@ pub struct Wauther {
     scroll: ScrollHandle,
     focus: FocusHandle,
     last: Instant,
+    // codes and secrets, rebuilt only when a code rolls over or the vault changes
+    items: Vec<Item>,
+    items_dirty: bool,
+    // true while the last frame was still moving, so the next frame's time is real
+    animating: bool,
 }
 
 impl Focusable for Wauther {
@@ -83,13 +90,25 @@ impl Focusable for Wauther {
 
 impl Wauther {
     fn new(vault: Vault, s: f32, cx: &mut Context<Self>) -> Self {
-        // codes and the countdown pies move on their own, so redraw a few times a second
+        // codes and the countdown pies move on their own, so redraw a few times a second.
+        // It stays silent when nothing on screen depends on the clock, to save work.
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
                     .timer(Duration::from_millis(100))
                     .await;
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                let alive = this.update(cx, |this, cx| {
+                    if !this.items.is_empty()
+                        || this.toast.is_some()
+                        || this.sheet.open
+                        || this.held.is_some()
+                        || this.animating
+                        || this.flash.is_some()
+                    {
+                        cx.notify();
+                    }
+                });
+                if alive.is_err() {
                     break;
                 }
             }
@@ -110,12 +129,15 @@ impl Wauther {
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle(),
             last: Instant::now(),
+            items: Vec::new(),
+            items_dirty: true,
+            animating: false,
         }
     }
 
-    fn items(&self) -> Vec<Item> {
+    fn load_items(&self, now_ms: u64) -> Vec<Item> {
         self.vault
-            .rows(backend::now())
+            .rows(now_ms / 1000)
             .into_iter()
             .map(|row| Item {
                 name: row.name.to_owned(),
@@ -139,8 +161,8 @@ impl Wauther {
 
     // the copied row lights up briefly since desktops show no system confirmation
     pub fn copy(&mut self, name: &str, index: usize, cx: &mut Context<Self>) {
-        if let Some(item) = self.items().into_iter().find(|i| i.name == name) {
-            cx.write_to_clipboard(ClipboardItem::new_string(item.code));
+        if let Some(item) = self.items.iter().find(|i| i.name == name) {
+            cx.write_to_clipboard(ClipboardItem::new_string(item.code.clone()));
             self.flash = Some((name.to_owned(), Instant::now()));
             self.focus_idx = Some(index);
             cx.notify();
@@ -160,7 +182,7 @@ impl Wauther {
         if self.held.is_some() || self.sheet.open {
             return;
         }
-        let count = self.vault.rows(backend::now()).len();
+        let count = self.items.len();
         let (top_r, bottom_r) = t::radii(index, count);
         let scrolled = f32::from(self.scroll.offset().y) / self.s;
         self.held = Some(Held {
@@ -182,7 +204,7 @@ impl Wauther {
         if let Some(h) = &mut self.held {
             h.closing = true;
         } else {
-            self.sheet.open = false;
+            self.sheet.clear();
         }
         cx.notify();
     }
@@ -191,6 +213,11 @@ impl Wauther {
         if let Some(h) = &mut self.held {
             h.reveal = !h.reveal;
         }
+        cx.notify();
+    }
+
+    pub fn toggle_sheet_reveal(&mut self, cx: &mut Context<Self>) {
+        self.sheet.reveal = !self.sheet.reveal;
         cx.notify();
     }
 
@@ -225,6 +252,7 @@ impl Wauther {
             }
             Err(e) => self.show_toast(sentence(&e.to_string()), false),
         }
+        self.items_dirty = true;
     }
 
     pub fn undo(&mut self, cx: &mut Context<Self>) {
@@ -235,6 +263,7 @@ impl Wauther {
             Ok(()) => {
                 self.slides.insert(undo.name, Slide::new(0.0));
                 self.toast = None;
+                self.items_dirty = true;
             }
             Err(e) => self.show_toast(sentence(&e.to_string()), false),
         }
@@ -259,17 +288,20 @@ impl Wauther {
         if self.held.is_none() {
             self.sheet.open = true;
             self.sheet.active = 0;
+            self.sheet.reveal = false;
+            self.sheet.error.clear();
             cx.notify();
         }
     }
 
     pub fn close_prompt(&mut self, cx: &mut Context<Self>) {
-        self.sheet.open = false;
+        self.sheet.clear();
         cx.notify();
     }
 
     pub fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         self.sheet.error.clear();
+        self.sheet.reveal = false;
         self.sheet.tab = tab;
         cx.notify();
     }
@@ -292,13 +324,14 @@ impl Wauther {
             Ok(name) => {
                 self.sheet.clear();
                 self.slides.insert(name, Slide::new(0.0));
+                self.items_dirty = true;
             }
             Err(e) => self.sheet.error = sentence(&e.to_string()),
         }
         cx.notify();
     }
 
-    fn key(&mut self, ev: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = ev.keystroke.key.as_str();
         let m = &ev.keystroke.modifiers;
         if key == "escape" {
@@ -306,12 +339,25 @@ impl Wauther {
             return;
         }
         if self.held.is_some() {
+            // text on the card can be highlighted; copy it like any desktop app
+            if key == "c" && (m.control || m.platform) {
+                let text = TextSelection::selected_text(window, cx);
+                if !text.is_empty() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                }
+            }
             return;
         }
         if self.sheet.open {
             match key {
                 "enter" => self.submit(cx),
-                "tab" => self.sheet.active = 1 - self.sheet.active,
+                "tab" => {
+                    self.sheet.active = if m.shift {
+                        0
+                    } else {
+                        1 - self.sheet.active
+                    }
+                }
                 "backspace" => self.sheet.current().pop(),
                 "v" if m.control || m.platform => {
                     if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
@@ -329,7 +375,7 @@ impl Wauther {
             return;
         }
 
-        let items = self.items();
+        let items = &self.items;
         let Some(last) = items.len().checked_sub(1) else {
             if key == "n" {
                 self.open_prompt(cx);
@@ -342,12 +388,14 @@ impl Wauther {
             "up" => self.focus_idx = Some(self.focus_idx.map_or(last, |f| f.saturating_sub(1))),
             "enter" => {
                 if let Some(i) = self.focus_idx.filter(|i| *i <= last) {
-                    self.copy(&items[i].name, i, cx);
+                    let name = items[i].name.clone();
+                    self.copy(&name, i, cx);
                 }
             }
             "delete" => {
                 if let Some(i) = self.focus_idx.filter(|i| *i <= last) {
-                    self.leave(&items[i].name);
+                    let name = items[i].name.clone();
+                    self.leave(&name);
                 }
             }
             _ => {}
@@ -417,11 +465,14 @@ impl Wauther {
         if self.toast.as_ref().is_some_and(|t| t.until <= now) {
             self.toast = None;
         }
-        let lit = self
+        if self
             .flash
             .as_ref()
-            .is_some_and(|(_, at)| (now - *at).as_secs_f32() < t::FLASH);
-        moving || lit || self.sheet.rising(now)
+            .is_some_and(|(_, at)| (now - *at).as_secs_f32() >= t::FLASH)
+        {
+            self.flash = None;
+        }
+        moving || self.flash.is_some() || self.sheet.rising(now)
     }
 }
 
@@ -436,7 +487,13 @@ fn sentence(text: &str) -> String {
 impl Render for Wauther {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let now = Instant::now();
-        let dt = (now - self.last).as_secs_f32().min(0.05);
+        // only a frame that follows another moving frame takes real time from the clock.
+        // The first frame after a pause starts from zero, so nothing jumps at the start.
+        let dt = if self.animating {
+            (now - self.last).as_secs_f32().min(0.1)
+        } else {
+            0.0
+        };
         self.last = now;
 
         let s = self.s;
@@ -445,10 +502,25 @@ impl Render for Wauther {
             f32::from(viewport.width) / s,
             f32::from(viewport.height) / s,
         );
-        let items = self.items();
-        if self.advance(dt, now, &items) {
+
+        let now_ms = backend::now() * 1000;
+        let mut items = std::mem::take(&mut self.items);
+        if self.items_dirty || items.iter().any(|i| i.expires <= now_ms) {
+            items = self.load_items(now_ms);
+            self.items_dirty = false;
+        }
+        let moving = self.advance(dt, now, &items);
+        // a finished delete changes the list, so read it again before drawing this frame
+        if self.items_dirty {
+            items = self.load_items(now_ms);
+            self.items_dirty = false;
+        }
+        self.animating = moving;
+        if moving {
             window.request_animation_frame();
         }
+        self.items = items;
+        let items = &self.items;
 
         let modal = self.held.is_some() || self.sheet.open;
         let column = (vw - 2.0 * t::PAD).min(t::COLUMN);
@@ -561,6 +633,7 @@ impl Render for Wauther {
             .bg(t::color(t::SURFACE))
             .text_color(t::color(t::TEXT))
             .font_family("Dangrek")
+            .child(TextSelectionLayer)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
             .child(header::view(s, self.vault.is_encrypted(), cx))

@@ -59,6 +59,8 @@ pub struct Sheet {
     // 0 = the name field, 1 = the key or uri field
     pub active: usize,
     pub error: String,
+    // the key field starts masked; the eye icon shows it while true
+    pub reveal: bool,
 }
 
 impl Sheet {
@@ -72,6 +74,7 @@ impl Sheet {
             uri: Field::default(),
             active: 0,
             error: String::new(),
+            reveal: false,
         }
     }
 
@@ -82,6 +85,7 @@ impl Sheet {
         self.uri.clear();
         self.error.clear();
         self.active = 0;
+        self.reveal = false;
     }
 
     pub fn current(&mut self) -> &mut Field {
@@ -214,8 +218,18 @@ fn form(v: &PromptView, inner: f32, s: f32, cx: &mut Context<Wauther>) -> impl I
         .child(div().h(u(s, 6.0)))
         .child(tabs(sheet, inner, s, cx))
         .child(div().h(u(s, 14.0)))
-        .child(field(label_a, first, 0, sheet.active == 0, v.now, s, cx))
-        .child(field(label_b, second, 1, sheet.active == 1, v.now, s, cx))
+        .child(field(label_a, first, 0, sheet.active == 0, false, false, v.now, s, cx))
+        .child(field(
+            label_b,
+            second,
+            1,
+            sheet.active == 1,
+            sheet.tab == Tab::Manual,
+            sheet.reveal,
+            v.now,
+            s,
+            cx,
+        ))
         .child(div().h(u(s, 4.0)))
         .child(
             div()
@@ -325,15 +339,19 @@ fn tabs(sheet: &Sheet, inner: f32, s: f32, cx: &mut Context<Wauther>) -> impl In
         )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn field(
     label: &'static str,
     f: &Field,
     index: usize,
     active: bool,
+    secret: bool,
+    revealed: bool,
     now: Instant,
     s: f32,
     cx: &mut Context<Wauther>,
 ) -> impl IntoElement {
+    let masked = secret && !revealed;
     let chars = f.text.chars().zip(&f.typed).map(|(c, at)| {
         // only the name rises in. the key pop as typed
         let p = if index == 0 {
@@ -352,6 +370,15 @@ fn field(
                 c.to_string()
             })
     });
+    let dots = div()
+        .flex()
+        .items_center()
+        .gap(u(s, 5.0))
+        .children(
+            (0..f.text.chars().count())
+                .map(|_| div().size(u(s, 7.0)).rounded_full().bg(t::color(t::TEXT_2))),
+        );
+
     div()
         .flex()
         .flex_col()
@@ -366,9 +393,11 @@ fn field(
         .child(
             div()
                 .id(("field", index))
+                .relative()
                 .h(u(s, 40.0))
                 .w_full()
-                .px(u(s, 12.0))
+                .pl(u(s, 12.0))
+                .pr(u(s, if secret { 44.0 } else { 12.0 }))
                 .rounded(u(s, 12.0))
                 .border_1()
                 .border_color(t::color(if active { t::PRIMARY } else { t::OUTLINE_V }))
@@ -379,7 +408,8 @@ fn field(
                 .text_size(u(s, 16.0))
                 .text_color(t::color(t::TEXT))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_field(index, cx)))
-                .child(div().flex().children(chars))
+                .when(masked, |d| d.child(dots))
+                .when(!masked, |d| d.child(div().flex().children(chars)))
                 .when(active, |d| {
                     d.child(
                         div()
@@ -387,6 +417,29 @@ fn field(
                             .w(u(s, 2.0))
                             .h(u(s, 20.0))
                             .bg(t::color(t::PRIMARY)),
+                    )
+                })
+                .when(secret, |d| {
+                    d.child(
+                        div()
+                            .id(("reveal", index))
+                            .absolute()
+                            .top(px(0.0))
+                            .right(u(s, 2.0))
+                            .size(u(s, 36.0))
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .hover(|st| st.bg(t::tint(0xffffff, 0.08)))
+                            .on_click(cx.listener(|this, _, _, cx| this.toggle_sheet_reveal(cx)))
+                            .child(icon(
+                                if revealed { Icon::EyeOff } else { Icon::Eye },
+                                s,
+                                20.0,
+                                t::color(t::TEXT_2),
+                            )),
                     )
                 }),
         )

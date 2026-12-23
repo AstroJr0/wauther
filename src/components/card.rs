@@ -1,3 +1,4 @@
+use gpui::base::SelectableText;
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
 use super::icon::{Icon, icon};
@@ -34,7 +35,10 @@ pub fn view(h: &Held, item: &Item, vh: f32, s: f32, cx: &mut Context<Wauther>) -
     let w = h.width;
 
     let key_text = if h.reveal {
-        div().child(item.secret.clone()).into_any_element()
+        div()
+            .whitespace_nowrap()
+            .child(SelectableText::new("card-secret", item.secret.clone()))
+            .into_any_element()
     } else {
         div()
             .flex()
@@ -143,7 +147,7 @@ pub fn view(h: &Held, item: &Item, vh: f32, s: f32, cx: &mut Context<Wauther>) -
                             .items_center()
                             .text_size(u(s, 20.0))
                             .text_color(t::color(t::TEXT))
-                            .child(item.name.clone()),
+                            .child(SelectableText::new("card-name", item.name.clone())),
                     )
                     .child(
                         div()
