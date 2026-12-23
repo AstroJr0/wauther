@@ -75,9 +75,6 @@ pub struct Wauther {
     scroll: ScrollHandle,
     focus: FocusHandle,
     last: Instant,
-    // codes and secrets, rebuilt only when a code rolls over or the vault changes
-    items: Vec<Item>,
-    items_dirty: bool,
     // true while the last frame was still moving, so the next frame's time is real
     animating: bool,
 }
@@ -90,25 +87,13 @@ impl Focusable for Wauther {
 
 impl Wauther {
     fn new(vault: Vault, s: f32, cx: &mut Context<Self>) -> Self {
-        // codes and the countdown pies move on their own, so redraw a few times a second.
-        // It stays silent when nothing on screen depends on the clock, to save work.
+        // codes and the countdown pies move on their own, so redraw a few times a second
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
                     .timer(Duration::from_millis(100))
                     .await;
-                let alive = this.update(cx, |this, cx| {
-                    if !this.items.is_empty()
-                        || this.toast.is_some()
-                        || this.sheet.open
-                        || this.held.is_some()
-                        || this.animating
-                        || this.flash.is_some()
-                    {
-                        cx.notify();
-                    }
-                });
-                if alive.is_err() {
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
                     break;
                 }
             }
@@ -129,15 +114,13 @@ impl Wauther {
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle(),
             last: Instant::now(),
-            items: Vec::new(),
-            items_dirty: true,
             animating: false,
         }
     }
 
-    fn load_items(&self, now_ms: u64) -> Vec<Item> {
+    fn items(&self) -> Vec<Item> {
         self.vault
-            .rows(now_ms / 1000)
+            .rows(backend::now())
             .into_iter()
             .map(|row| Item {
                 name: row.name.to_owned(),
@@ -161,8 +144,8 @@ impl Wauther {
 
     // the copied row lights up briefly since desktops show no system confirmation
     pub fn copy(&mut self, name: &str, index: usize, cx: &mut Context<Self>) {
-        if let Some(item) = self.items.iter().find(|i| i.name == name) {
-            cx.write_to_clipboard(ClipboardItem::new_string(item.code.clone()));
+        if let Some(item) = self.items().into_iter().find(|i| i.name == name) {
+            cx.write_to_clipboard(ClipboardItem::new_string(item.code));
             self.flash = Some((name.to_owned(), Instant::now()));
             self.focus_idx = Some(index);
             cx.notify();
@@ -182,7 +165,7 @@ impl Wauther {
         if self.held.is_some() || self.sheet.open {
             return;
         }
-        let count = self.items.len();
+        let count = self.items().len();
         let (top_r, bottom_r) = t::radii(index, count);
         let scrolled = f32::from(self.scroll.offset().y) / self.s;
         self.held = Some(Held {
@@ -252,7 +235,6 @@ impl Wauther {
             }
             Err(e) => self.show_toast(sentence(&e.to_string()), false),
         }
-        self.items_dirty = true;
     }
 
     pub fn undo(&mut self, cx: &mut Context<Self>) {
@@ -263,7 +245,6 @@ impl Wauther {
             Ok(()) => {
                 self.slides.insert(undo.name, Slide::new(0.0));
                 self.toast = None;
-                self.items_dirty = true;
             }
             Err(e) => self.show_toast(sentence(&e.to_string()), false),
         }
@@ -287,9 +268,6 @@ impl Wauther {
     pub fn open_prompt(&mut self, cx: &mut Context<Self>) {
         if self.held.is_none() {
             self.sheet.open = true;
-            self.sheet.active = 0;
-            self.sheet.reveal = false;
-            self.sheet.error.clear();
             cx.notify();
         }
     }
@@ -324,7 +302,6 @@ impl Wauther {
             Ok(name) => {
                 self.sheet.clear();
                 self.slides.insert(name, Slide::new(0.0));
-                self.items_dirty = true;
             }
             Err(e) => self.sheet.error = sentence(&e.to_string()),
         }
@@ -375,7 +352,7 @@ impl Wauther {
             return;
         }
 
-        let items = &self.items;
+        let items = self.items();
         let Some(last) = items.len().checked_sub(1) else {
             if key == "n" {
                 self.open_prompt(cx);
@@ -388,14 +365,12 @@ impl Wauther {
             "up" => self.focus_idx = Some(self.focus_idx.map_or(last, |f| f.saturating_sub(1))),
             "enter" => {
                 if let Some(i) = self.focus_idx.filter(|i| *i <= last) {
-                    let name = items[i].name.clone();
-                    self.copy(&name, i, cx);
+                    self.copy(&items[i].name, i, cx);
                 }
             }
             "delete" => {
                 if let Some(i) = self.focus_idx.filter(|i| *i <= last) {
-                    let name = items[i].name.clone();
-                    self.leave(&name);
+                    self.leave(&items[i].name);
                 }
             }
             _ => {}
@@ -503,24 +478,12 @@ impl Render for Wauther {
             f32::from(viewport.height) / s,
         );
 
-        let now_ms = backend::now() * 1000;
-        let mut items = std::mem::take(&mut self.items);
-        if self.items_dirty || items.iter().any(|i| i.expires <= now_ms) {
-            items = self.load_items(now_ms);
-            self.items_dirty = false;
-        }
+        let items = self.items();
         let moving = self.advance(dt, now, &items);
-        // a finished delete changes the list, so read it again before drawing this frame
-        if self.items_dirty {
-            items = self.load_items(now_ms);
-            self.items_dirty = false;
-        }
         self.animating = moving;
         if moving {
             window.request_animation_frame();
         }
-        self.items = items;
-        let items = &self.items;
 
         let modal = self.held.is_some() || self.sheet.open;
         let column = (vw - 2.0 * t::PAD).min(t::COLUMN);
@@ -529,7 +492,10 @@ impl Render for Wauther {
 
         let mut rows = Vec::new();
         for (index, item) in items.iter().enumerate() {
-            let slide = &self.slides[&item.name];
+            // a delete that finished this frame removes the slide before the redraw
+            let Some(slide) = self.slides.get(&item.name) else {
+                continue;
+            };
             let grow = ease(slide.h);
             let held = self
                 .held
