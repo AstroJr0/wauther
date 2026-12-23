@@ -1,6 +1,6 @@
 [package]
 name = "wauther_ffi"
-version = "2.0.0"
+version = "2.2.0"
 edition = "2024"
 license = "Apache 2.0"
 publish = false
@@ -27,7 +27,7 @@ thiserror = "2"
 uniffi = { version = "0.32", features = ["cli"] }
 
 [profile.release]
-opt-level = "s"
+opt-level = "z"
 lto = "thin"
 panic = "abort"
 strip = true
