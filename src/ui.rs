@@ -328,13 +328,7 @@ impl Wauther {
         if self.sheet.open {
             match key {
                 "enter" => self.submit(cx),
-                "tab" => {
-                    self.sheet.active = if m.shift {
-                        0
-                    } else {
-                        1 - self.sheet.active
-                    }
-                }
+                "tab" => self.sheet.active = if m.shift { 0 } else { 1 - self.sheet.active },
                 "backspace" => self.sheet.current().pop(),
                 "v" if m.control || m.platform => {
                     if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {

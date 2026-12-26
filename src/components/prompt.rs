@@ -218,7 +218,17 @@ fn form(v: &PromptView, inner: f32, s: f32, cx: &mut Context<Wauther>) -> impl I
         .child(div().h(u(s, 6.0)))
         .child(tabs(sheet, inner, s, cx))
         .child(div().h(u(s, 14.0)))
-        .child(field(label_a, first, 0, sheet.active == 0, false, false, v.now, s, cx))
+        .child(field(
+            label_a,
+            first,
+            0,
+            sheet.active == 0,
+            false,
+            false,
+            v.now,
+            s,
+            cx,
+        ))
         .child(field(
             label_b,
             second,
@@ -370,14 +380,10 @@ fn field(
                 c.to_string()
             })
     });
-    let dots = div()
-        .flex()
-        .items_center()
-        .gap(u(s, 5.0))
-        .children(
-            (0..f.text.chars().count())
-                .map(|_| div().size(u(s, 7.0)).rounded_full().bg(t::color(t::TEXT_2))),
-        );
+    let dots = div().flex().items_center().gap(u(s, 5.0)).children(
+        (0..f.text.chars().count())
+            .map(|_| div().size(u(s, 7.0)).rounded_full().bg(t::color(t::TEXT_2))),
+    );
 
     div()
         .flex()
