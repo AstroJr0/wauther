@@ -132,43 +132,15 @@ fun InfoCard(
                 )
             }
 
-            Row(
-                Modifier
+            SecureKeyField(
+                secret = entry.secret,
+                reveal = reveal,
+                onToggleReveal = { reveal = !reveal },
+                cardColor = lerpColor(colors.surfaceContainer, colors.surfaceContainerHigh, p),
+                modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(colors.surfaceContainerHighest)
-                    .padding(start = 16.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SelectionContainer(Modifier.weight(1f)) {
-                    Text(
-                        if (reveal) entry.secret else "•".repeat(entry.secret.length),
-                        color = colors.onSurfaceVariant,
-                        style = LocalTextStyle.current.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 14.sp,
-                            letterSpacing = 0.04.em,
-                            textGeometricTransform = TextGeometricTransform(scaleX = 1f),
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { reveal = !reveal },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = if (reveal) "Hide key" else "Show key",
-                        tint = colors.onSurfaceVariant,
-                    )
-                }
-            }
+                    .clip(RoundedCornerShape(16.dp)),
+            )
 
             Spacer(Modifier.weight(1f))
 
