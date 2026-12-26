@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -49,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -251,17 +254,28 @@ fun WAutherApp(model: KeysModel) {
     }
 }
 
-// this is just a placeholder so dont worry
-// im making a logo
 @Composable
 private fun Header() {
-    Box(
+    Row(
         Modifier
             .fillMaxWidth()
             .padding(top = 20.dp, bottom = 8.dp),
-        contentAlignment = Alignment.Center,
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("WAuther", color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp)
+        Image(
+            painterResource(R.drawable.ic_logo),
+            contentDescription = null,
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(8.dp)),
+        )
+        Text(
+            "WAuther",
+            modifier = Modifier.padding(start = 10.dp),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 30.sp,
+        )
     }
 }
 
