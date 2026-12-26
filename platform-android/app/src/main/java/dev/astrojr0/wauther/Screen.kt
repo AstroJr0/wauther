@@ -43,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -81,8 +80,10 @@ fun WAutherApp(model: KeysModel) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            now = System.currentTimeMillis()
-            if (model.entries.any { it.expires.toLong() <= now }) model.refresh()
+            if (model.entries.isNotEmpty()) {
+                now = System.currentTimeMillis()
+                if (model.entries.any { it.expires.toLong() <= now }) model.refresh()
+            }
             delay(100)
         }
     }
@@ -146,9 +147,8 @@ fun WAutherApp(model: KeysModel) {
         if (held != null) dismiss() else sheet = false
     }
 
-    val lifted = held != null && !closing
-    val blur by animateFloatAsState(if (lifted) 6f else 0f, tween(200), label = "blur")
-    val dim by animateFloatAsState(if (lifted) 0.3f else 0f, tween(200), label = "dim")
+    // the card keeps the scrim up while it shrinks back into its slot
+    val scrim by animateFloatAsState(if (held != null) 1f else 0f, tween(MorphMs, easing = Emphasized), label = "scrim")
 
     Box(
         Modifier
@@ -160,7 +160,6 @@ fun WAutherApp(model: KeysModel) {
         Box(
             Modifier
                 .fillMaxSize()
-                .blur(blur.dp)
                 .windowInsetsPadding(WindowInsets.systemBars),
         ) {
             Column(Modifier.fillMaxSize()) {
@@ -221,7 +220,7 @@ fun WAutherApp(model: KeysModel) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(colors.surface.copy(alpha = dim))
+                    .background(colors.surface.copy(alpha = 0.72f * scrim))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { dismiss() },
             )
             entries.firstOrNull { it.name == card.name }?.let { entry ->
@@ -243,7 +242,6 @@ fun WAutherApp(model: KeysModel) {
         AddPrompt(
             open = sheet,
             enabled = held == null,
-            blurred = lifted,
             onOpen = { sheet = true },
             onClose = { sheet = false },
             onAdd = { fromUri, name, key ->

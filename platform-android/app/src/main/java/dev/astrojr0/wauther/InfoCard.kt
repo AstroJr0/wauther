@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Visibility
@@ -120,14 +121,16 @@ fun InfoCard(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                entry.name,
-                modifier = Modifier.padding(horizontal = 4.dp),
-                color = colors.onSurface,
-                fontSize = 21.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            SelectionContainer {
+                Text(
+                    entry.name,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    color = colors.onSurface,
+                    fontSize = 21.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
             Row(
                 Modifier
@@ -138,19 +141,20 @@ fun InfoCard(
                     .padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    if (reveal) entry.secret else "•".repeat(entry.secret.length),
-                    modifier = Modifier.weight(1f),
-                    color = colors.onSurfaceVariant,
-                    style = LocalTextStyle.current.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 14.sp,
-                        letterSpacing = 0.04.em,
-                        textGeometricTransform = TextGeometricTransform(scaleX = 1f),
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                SelectionContainer(Modifier.weight(1f)) {
+                    Text(
+                        if (reveal) entry.secret else "•".repeat(entry.secret.length),
+                        color = colors.onSurfaceVariant,
+                        style = LocalTextStyle.current.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 14.sp,
+                            letterSpacing = 0.04.em,
+                            textGeometricTransform = TextGeometricTransform(scaleX = 1f),
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Box(
                     Modifier
                         .size(40.dp)

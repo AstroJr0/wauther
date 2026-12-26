@@ -34,6 +34,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -51,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -68,6 +69,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.IntOffset
@@ -86,7 +89,6 @@ import kotlinx.coroutines.delay
 fun AddPrompt(
     open: Boolean,
     enabled: Boolean,
-    blurred: Boolean,
     onOpen: () -> Unit,
     onClose: () -> Unit,
     onAdd: (fromUri: Boolean, name: String, key: String) -> String?,
@@ -102,10 +104,11 @@ fun AddPrompt(
     var uri by remember { mutableStateOf("") }
     var uriName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    // the key starts masked; the eye icon shows it while true
+    var revealKey by remember { mutableStateOf(false) }
     var formHeight by remember { mutableFloatStateOf(with(density) { 400.dp.toPx() }) }
 
     val p by animateFloatAsState(if (open) 1f else 0f, tween(MorphMs, easing = Emphasized), label = "morph")
-    val blurPx by animateFloatAsState(if (blurred) 6f else 0f, tween(200), label = "blur")
 
     LaunchedEffect(open) {
         if (open) {
@@ -114,6 +117,7 @@ fun AddPrompt(
         } else {
             // clearFocus() throws here when the focused field is already leaving the tree
             keyboard?.hide()
+            name = ""; key = ""; uri = ""; uriName = ""; error = ""; revealKey = false
         }
     }
 
@@ -149,7 +153,7 @@ fun AddPrompt(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.5f * p))
+                .background(colors.surface.copy(alpha = 0.72f * p))
                 .then(
                     if (open) {
                         Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
@@ -163,7 +167,6 @@ fun AddPrompt(
             Modifier
                 .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
                 .size(with(density) { width.toDp() }, with(density) { height.toDp() })
-                .blur(blurPx.dp)
                 .clip(RoundedCornerShape(radius))
                 .background(lerpColor(colors.primaryContainer, colors.surfaceContainerHigh, p))
                 .then(if (!open && enabled) Modifier.clickable(onClick = onOpen) else Modifier),
@@ -203,6 +206,7 @@ fun AddPrompt(
                         Tabs(tab) {
                             tab = it
                             error = ""
+                            revealKey = false
                         }
 
                         Column(
@@ -211,7 +215,17 @@ fun AddPrompt(
                         ) {
                             if (tab == 0) {
                                 Field("Name", name, { name = it }, ImeAction.Next, ::submit, Modifier.focusRequester(focus), rise = true)
-                                Field("Key", key, { key = it }, ImeAction.Done, ::submit, mono = true)
+                                Field(
+                                    "Key",
+                                    key,
+                                    { key = it },
+                                    ImeAction.Done,
+                                    ::submit,
+                                    mono = true,
+                                    secret = true,
+                                    revealed = revealKey,
+                                    onReveal = { revealKey = !revealKey },
+                                )
                             } else {
                                 Field("URI", uri, { uri = it }, ImeAction.Next, ::submit, Modifier.focusRequester(focus), mono = true, placeholder = "otpauth://totp/…")
                                 Field("Name", uriName, { uriName = it }, ImeAction.Done, ::submit, rise = true, placeholder = "Taken from the URI if empty")
@@ -327,6 +341,9 @@ private fun Field(
     mono: Boolean = false,
     rise: Boolean = false,
     placeholder: String = "",
+    secret: Boolean = false,
+    revealed: Boolean = false,
+    onReveal: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
@@ -355,6 +372,7 @@ private fun Field(
                 .border(2.dp, ring, shape)
                 .onFocusChanged { focused = it.isFocused },
             singleLine = true,
+            visualTransformation = if (secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
             textStyle = base.copy(color = if (rise) Color.Transparent else colors.onSurface),
             cursorBrush = SolidColor(colors.primary),
             keyboardOptions = KeyboardOptions(
@@ -364,12 +382,35 @@ private fun Field(
             ),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             decorationBox = { inner ->
-                Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty() && placeholder.isNotEmpty()) {
-                        Text(placeholder, style = base, color = colors.outline, maxLines = 1)
+                Row(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(start = 16.dp, end = if (secret) 8.dp else 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty() && placeholder.isNotEmpty()) {
+                            Text(placeholder, style = base, color = colors.outline, maxLines = 1)
+                        }
+                        if (rise) RiseText(value, base.copy(color = colors.onSurface))
+                        inner()
                     }
-                    if (rise) RiseText(value, base.copy(color = colors.onSurface))
-                    inner()
+                    if (secret && onReveal != null) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onReveal),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (revealed) "Hide key" else "Show key",
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
             },
         )
