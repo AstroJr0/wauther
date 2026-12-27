@@ -38,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +57,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import uniffi.wauther_ffi.Entry
 
-private class Toast(val text: String, val id: Int)
+private class Toast(val text: String)
 
 private val FadeSize = 32.dp
 private val RadiusEnd = 28.dp
@@ -79,7 +78,6 @@ fun WAutherApp(model: KeysModel) {
     var sheet by remember { mutableStateOf(false) }
     var rootHeight by remember { mutableFloatStateOf(0f) }
     var toast by remember { mutableStateOf<Toast?>(null) }
-    var toastId by remember { mutableIntStateOf(0) }
     var lastToast by remember { mutableStateOf<Toast?>(null) }
 
     LaunchedEffect(Unit) {
@@ -103,8 +101,7 @@ fun WAutherApp(model: KeysModel) {
     }
 
     fun deleted(name: String) {
-        toastId += 1
-        toast = Toast("Deleted $name", toastId)
+        toast = Toast("Deleted $name")
     }
 
     // Android 13+ shows its own clipboard confirmation so older versions get a system toast

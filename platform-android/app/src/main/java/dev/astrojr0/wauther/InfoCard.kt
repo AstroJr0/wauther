@@ -132,12 +132,7 @@ fun InfoCard(
                 )
             }
 
-            KeyBox(
-                secret = entry.secret,
-                reveal = reveal,
-                onToggleReveal = { reveal = !reveal },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            KeyBox(entry.secret, reveal) { reveal = !reveal }
 
             Spacer(Modifier.weight(1f))
 
@@ -160,10 +155,11 @@ fun InfoCard(
 }
 
 @Composable
-private fun KeyBox(secret: String, reveal: Boolean, onToggleReveal: () -> Unit, modifier: Modifier = Modifier) {
+private fun KeyBox(secret: String, reveal: Boolean, onToggleReveal: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier
+        Modifier
+            .fillMaxWidth()
             .height(52.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(colors.surfaceContainerHighest)
