@@ -31,7 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toAndroidPath
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontFamily
@@ -133,8 +133,8 @@ private class SecureKeyView(context: Context) : SurfaceView(context), SurfaceHol
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val boxPath = Path()
-    private val eyeOn = PathParser().parsePathString(EYE_ON).toPath().toAndroidPath()
-    private val eyeOff = PathParser().parsePathString(EYE_OFF).toPath().toAndroidPath()
+    private val eyeOn = PathParser().parsePathString(EYE_ON).toPath().asAndroidPath()
+    private val eyeOff = PathParser().parsePathString(EYE_OFF).toPath().asAndroidPath()
 
     init {
         // this must be set before the view is attached to the window
