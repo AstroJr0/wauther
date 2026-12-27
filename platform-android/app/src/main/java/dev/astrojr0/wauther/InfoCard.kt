@@ -132,14 +132,11 @@ fun InfoCard(
                 )
             }
 
-            SecureKeyField(
+            KeyBox(
                 secret = entry.secret,
                 reveal = reveal,
                 onToggleReveal = { reveal = !reveal },
-                cardColor = lerpColor(colors.surfaceContainer, colors.surfaceContainerHigh, p),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(Modifier.weight(1f))
@@ -158,6 +155,47 @@ fun InfoCard(
                 Spacer(Modifier.width(10.dp))
                 Text("Delete", color = colors.onError, fontSize = 19.sp)
             }
+        }
+    }
+}
+
+@Composable
+private fun KeyBox(secret: String, reveal: Boolean, onToggleReveal: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .height(52.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.surfaceContainerHighest)
+            .padding(start = 16.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SelectionContainer(Modifier.weight(1f)) {
+            Text(
+                if (reveal) secret else "•".repeat(secret.length),
+                color = colors.onSurfaceVariant,
+                style = LocalTextStyle.current.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    letterSpacing = 0.04.em,
+                    textGeometricTransform = TextGeometricTransform(scaleX = 1f),
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .clickable { onToggleReveal() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                contentDescription = if (reveal) "Hide key" else "Show key",
+                tint = colors.onSurfaceVariant,
+            )
         }
     }
 }
