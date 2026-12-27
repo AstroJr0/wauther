@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uniffi.wauther_ffi.Entry
 
-val RowHeight = 80.dp
+val RowHeight = 88.dp
 private const val WARN_MS = 5000L
 
 // A tap copies the code/totp and a hold lifts the row into the info card and the slot closes up
@@ -118,7 +119,7 @@ fun KeyRow(
     }
 }
 
-// name, code and the countdown pie are now shared by the row and the face of the info card
+// the name sits on top, the code below it and the countdown pie on the right; the row and the face of the info card share it
 @Composable
 fun KeyFace(entry: Entry, now: Long, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -127,23 +128,25 @@ fun KeyFace(entry: Entry, now: Long, modifier: Modifier = Modifier) {
     val accent = if (urgent) colors.error else colors.primary
 
     Row(
-        modifier.padding(horizontal = 24.dp),
+        modifier.padding(horizontal = 24.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            entry.name,
-            modifier = Modifier.weight(1f),
-            color = colors.onSurfaceVariant,
-            fontSize = 19.sp,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (entry.valid) {
-            Code(group(entry.code), accent)
-        } else {
-            Text("invalid", color = colors.error, fontSize = 26.sp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                entry.name,
+                color = colors.onSurfaceVariant,
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (entry.valid) {
+                Code(group(entry.code), accent)
+            } else {
+                Text("invalid", color = colors.error, fontSize = 24.sp)
+            }
         }
         Pie(
             fraction = (left.toFloat() / (entry.period.toLong() * 1000f)).coerceIn(0f, 1f),

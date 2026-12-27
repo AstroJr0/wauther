@@ -1,10 +1,5 @@
 package dev.astrojr0.wauther
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.os.Build
-import android.view.WindowManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,7 +42,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -69,7 +63,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
@@ -117,17 +110,6 @@ fun AddPrompt(
     var formHeight by remember { mutableFloatStateOf(with(density) { 400.dp.toPx() }) }
 
     val p by animateFloatAsState(if (open) 1f else 0f, tween(MorphMs, easing = Emphasized), label = "morph")
-
-    // On Android 14+ the window is kept out of screenshots and recordings while the prompt is
-    // open, so a typed or revealed key never shows up there. Older versions stay normal.
-    val activity = LocalContext.current.findActivity()
-    DisposableEffect(open) {
-        val window = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) activity?.window else null
-        if (window != null && open) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose {
-            if (window != null) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-    }
 
     LaunchedEffect(open) {
         if (open) {
@@ -472,15 +454,6 @@ private fun RiseChar(c: Char, fresh: Boolean, stamp: Long, style: TextStyle) {
             translationY = (1f - shown.value) * 12.dp.toPx()
         },
     )
-}
-
-private fun Context.findActivity(): Activity? {
-    var current: Context = this
-    while (current is ContextWrapper) {
-        if (current is Activity) return current
-        current = current.baseContext
-    }
-    return null
 }
 
 // the span of `next` that differs from `prev`, ignoring a shared start and end
