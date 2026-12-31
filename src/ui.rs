@@ -69,7 +69,7 @@ pub struct Wauther {
     toast: Option<Toast>,
     held: Option<Held>,
     add_p: f32,
-    update: Option<crate::update::Update>,
+    update: Option<String>,
     sheet: Sheet,
     focus_idx: Option<usize>,
     flash: Option<(String, Instant)>,
@@ -437,13 +437,10 @@ impl Wauther {
                 .held
                 .as_ref()
                 .is_some_and(|h| h.name == item.name && !(h.closing && !h.deleting));
-            if !self.slides.contains_key(&item.name) {
-                self.slides.insert(item.name.clone(), Slide::new(1.0));
-            }
             let slide = self
                 .slides
-                .get_mut(&item.name)
-                .expect("the slide was just inserted");
+                .entry(item.name.clone())
+                .or_insert_with(|| Slide::new(1.0));
             let goal = if slide.leaving || hidden { 0.0 } else { 1.0 };
             if slide.h != goal {
                 slide.h = step_toward(slide.h, goal, step);
@@ -640,7 +637,7 @@ impl Render for Wauther {
             .children(
                 self.update
                     .as_ref()
-                    .map(|found| update::view(&found.tag, s, self.toast.is_some(), cx)),
+                    .map(|tag| update::view(tag, s, self.toast.is_some(), cx)),
             )
     }
 }

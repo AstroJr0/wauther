@@ -4,12 +4,8 @@ use std::time::Duration;
 const LATEST_API: &str = "https://codeberg.org/api/v1/repos/AstroJr0/wauther/releases/latest";
 pub const RELEASE_URL: &str = "https://codeberg.org/AstroJr0/wauther/releases/latest";
 
-pub struct Update {
-    pub tag: String,
-}
-
-// returns the latest release when it is newer than this build, or None when offline, rate limited or up to date
-pub fn check() -> Option<Update> {
+// returns the latest release tag when it is newer than this build, or None when offline, rate limited or up to date
+pub fn check() -> Option<String> {
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(5))
         .timeout(Duration::from_secs(8))
@@ -18,11 +14,11 @@ pub fn check() -> Option<Update> {
     let body = agent.get(LATEST_API).call().ok()?.into_string().ok()?;
     let json: serde_json::Value = serde_json::from_str(&body).ok()?;
     let tag = json.get("tag_name")?.as_str()?.trim().to_owned();
-    newer(&tag, env!("CARGO_PKG_VERSION")).then_some(Update { tag })
+    newer(&tag, env!("CARGO_PKG_VERSION")).then_some(tag)
 }
 
 // true when `tag` is a higher version than `current`; both look like v2.3.0 or 2.3.0
-pub fn newer(tag: &str, current: &str) -> bool {
+fn newer(tag: &str, current: &str) -> bool {
     version(tag) > version(current)
 }
 
