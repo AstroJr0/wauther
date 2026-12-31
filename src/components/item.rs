@@ -1,5 +1,3 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use gpui::{Div, canvas, div, prelude::*, px};
 
 use super::icon::wedge;
@@ -13,15 +11,14 @@ pub struct Item {
     pub valid: bool,
     pub expires: u64,
     pub period: u64,
+    // unix milliseconds, read once per frame
+    pub now_ms: f64,
 }
 
 // the face of a key: name on the left, code and countdown pie on the right; `a` fades it
 pub fn face(item: &Item, s: f32, a: f32) -> Div {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_secs_f64() * 1000.0);
     let period = item.period as f64 * 1000.0;
-    let left = (item.expires as f64 - now).clamp(0.0, period);
+    let left = (item.expires as f64 - item.now_ms).clamp(0.0, period);
     let urgent = left / 1000.0 <= t::WARN_SECS;
     let accent = if urgent { t::ERROR } else { t::PRIMARY };
     let fraction = (left / period) as f32;
@@ -78,6 +75,8 @@ pub fn face(item: &Item, s: f32, a: f32) -> Div {
                 .h(u(s, t::ROW_H))
                 .flex()
                 .items_center()
+                .font_family(t::FONT_FAMILY)
+                .font_weight(t::KEY_WEIGHT)
                 .text_size(u(s, 18.0))
                 .text_color(t::tint(t::TEXT, a))
                 .child(item.name.clone()),
@@ -93,6 +92,7 @@ pub fn face(item: &Item, s: f32, a: f32) -> Div {
                 .gap(u(s, 16.0))
                 .child(
                     code.text_size(u(s, t::CODE_SIZE))
+                        .font_weight(t::CODE_WEIGHT)
                         .text_color(t::tint(code_color, a)),
                 )
                 .child(pie),

@@ -7,7 +7,6 @@ use super::theme::{self as t, lerp, u};
 use crate::ui::Wauther;
 
 // the row that morphed into the info card and where its slot was
-#[derive(Clone)]
 pub struct Held {
     pub name: String,
     pub from_top: f32,
@@ -145,6 +144,8 @@ pub fn view(h: &Held, item: &Item, vh: f32, s: f32, cx: &mut Context<Wauther>) -
                             .h(u(s, 28.0))
                             .flex()
                             .items_center()
+                            .font_family(t::FONT_FAMILY)
+                            .font_weight(t::KEY_WEIGHT)
                             .text_size(u(s, 20.0))
                             .text_color(t::color(t::TEXT))
                             .child(SelectableText::new("card-name", item.name.clone())),

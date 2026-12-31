@@ -2,6 +2,7 @@ mod backend;
 mod cli;
 mod components;
 mod ui;
+mod update;
 
 use clap::Parser;
 use cli::Cli;

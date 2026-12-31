@@ -15,7 +15,7 @@ use crate::components::prompt::{self, PromptView, Sheet, Tab};
 use crate::components::row::{self, RowView, Slide};
 use crate::components::theme::{self as t, ease, step_toward, u};
 use crate::components::toast::{self, Toast};
-use crate::components::{header, scrim};
+use crate::components::{header, scrim, update};
 
 pub fn run(vault: Vault) -> Result<(), String> {
     gpui::application().run(move |cx: &mut App| {
@@ -69,6 +69,7 @@ pub struct Wauther {
     toast: Option<Toast>,
     held: Option<Held>,
     add_p: f32,
+    update: Option<crate::update::Update>,
     sheet: Sheet,
     focus_idx: Option<usize>,
     flash: Option<(String, Instant)>,
@@ -93,9 +94,29 @@ impl Wauther {
                 cx.background_executor()
                     .timer(Duration::from_millis(100))
                     .await;
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                let awake = this.update(cx, |this, cx| {
+                    if this.vault.count() > 0 || this.toast.is_some() {
+                        cx.notify();
+                    }
+                });
+                if awake.is_err() {
                     break;
                 }
+            }
+        })
+        .detach();
+
+        // look for a newer release in the background; a failed check changes nothing
+        cx.spawn(async move |this, cx| {
+            let found = cx
+                .background_executor()
+                .spawn(async { crate::update::check() })
+                .await;
+            if found.is_some() {
+                let _ = this.update(cx, |this, cx| {
+                    this.update = found;
+                    cx.notify();
+                });
             }
         })
         .detach();
@@ -108,6 +129,7 @@ impl Wauther {
             toast: None,
             held: None,
             add_p: 0.0,
+            update: None,
             sheet: Sheet::new(),
             focus_idx: None,
             flash: None,
@@ -119,6 +141,7 @@ impl Wauther {
     }
 
     fn items(&self) -> Vec<Item> {
+        let now_ms = backend::now_ms();
         self.vault
             .rows(backend::now())
             .into_iter()
@@ -129,6 +152,7 @@ impl Wauther {
                 valid: row.valid,
                 expires: row.expires,
                 period: row.period,
+                now_ms,
             })
             .collect()
     }
@@ -165,8 +189,7 @@ impl Wauther {
         if self.held.is_some() || self.sheet.open {
             return;
         }
-        let count = self.items().len();
-        let (top_r, bottom_r) = t::radii(index, count);
+        let (top_r, bottom_r) = t::radii(index, self.vault.count());
         let scrolled = f32::from(self.scroll.offset().y) / self.s;
         self.held = Some(Held {
             name: name.to_owned(),
@@ -402,10 +425,10 @@ impl Wauther {
         {
             self.held = None;
         }
-        if let Some(h) = self.held.take_if(|h| h.closing && h.p <= 0.0) {
-            if h.deleting {
-                self.leave(&h.name);
-            }
+        if let Some(h) = self.held.take_if(|h| h.closing && h.p <= 0.0)
+            && h.deleting
+        {
+            self.leave(&h.name);
         }
 
         let mut finished: Vec<String> = Vec::new();
@@ -414,10 +437,13 @@ impl Wauther {
                 .held
                 .as_ref()
                 .is_some_and(|h| h.name == item.name && !(h.closing && !h.deleting));
+            if !self.slides.contains_key(&item.name) {
+                self.slides.insert(item.name.clone(), Slide::new(1.0));
+            }
             let slide = self
                 .slides
-                .entry(item.name.clone())
-                .or_insert_with(|| Slide::new(1.0));
+                .get_mut(&item.name)
+                .expect("the slide was just inserted");
             let goal = if slide.leaving || hidden { 0.0 } else { 1.0 };
             if slide.h != goal {
                 slide.h = step_toward(slide.h, goal, step);
@@ -592,7 +618,7 @@ impl Render for Wauther {
             .size_full()
             .bg(t::color(t::SURFACE))
             .text_color(t::color(t::TEXT))
-            .font_family("Dangrek")
+            .font_family(t::FONT_FAMILY)
             .child(TextSelectionLayer)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
@@ -611,5 +637,10 @@ impl Render for Wauther {
             .children(card)
             .child(prompt)
             .children(self.toast.as_ref().map(|toast| toast::view(toast, s, cx)))
+            .children(
+                self.update
+                    .as_ref()
+                    .map(|found| update::view(&found.tag, s, self.toast.is_some(), cx)),
+            )
     }
 }

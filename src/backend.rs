@@ -163,6 +163,12 @@ pub fn now() -> u64 {
         .map_or(0, |elapsed| elapsed.as_secs())
 }
 
+pub fn now_ms() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0.0, |elapsed| elapsed.as_secs_f64() * 1000.0)
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct Uri {
     name: Option<String>,
@@ -626,6 +632,10 @@ impl Vault {
         write_vault(&self.path, &entries, self.encrypted)?;
         self.entries = entries;
         Ok(())
+    }
+
+    pub fn count(&self) -> usize {
+        self.entries.len()
     }
 
     pub fn is_encrypted(&self) -> bool {

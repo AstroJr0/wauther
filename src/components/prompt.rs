@@ -96,8 +96,9 @@ impl Sheet {
         }
     }
 
+    // only the name field animates its letters, so the other fields need no redraws
     pub fn rising(&self, now: Instant) -> bool {
-        self.name.rising(now) || self.key.rising(now) || self.uri.rising(now)
+        self.name.rising(now)
     }
 }
 

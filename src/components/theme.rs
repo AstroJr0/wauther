@@ -1,6 +1,10 @@
-use gpui::{Pixels, Rgba, px, rgb};
+use gpui::{FontWeight, Pixels, Rgba, px, rgb};
 
-pub const FONT: &[u8] = include_bytes!("font/Dangrek-Regular.ttf");
+pub const FONT: &[u8] = include_bytes!("font/Nunito-VariableFont_wght.ttf");
+pub const FONT_FAMILY: &str = "Nunito";
+// key names use the light cut of the variable font, codes use the bold cut
+pub const KEY_WEIGHT: FontWeight = FontWeight::LIGHT;
+pub const CODE_WEIGHT: FontWeight = FontWeight::BOLD;
 
 pub const SURFACE: u32 = 0x101418;
 pub const CONTAINER: u32 = 0x1d2024;
@@ -32,7 +36,7 @@ pub const HEADER_H: f32 = 72.0;
 pub const R_END: f32 = 28.0;
 pub const R_MID: f32 = 6.0;
 pub const WARN_SECS: f64 = 5.0;
-pub const CODE_SIZE: f32 = 26.0;
+pub const CODE_SIZE: f32 = 36.0;
 pub const FLASH: f32 = 0.45;
 pub const MORPH: f32 = 0.34;
 pub const CARD_H: f32 = 210.0;

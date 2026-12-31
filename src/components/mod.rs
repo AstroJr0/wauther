@@ -7,3 +7,4 @@ pub mod row;
 pub mod scrim;
 pub mod theme;
 pub mod toast;
+pub mod update;
