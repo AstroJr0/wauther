@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.text.font.FontWeight
 
 private val Scheme = darkColorScheme(
     primary = Color(0xFF9FCAFF),
@@ -34,28 +34,30 @@ private val Scheme = darkColorScheme(
 val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 const val MorphMs = 340
 
-// Dangrek is a static font; the sideways stretch comes from scaleX
-val Flex = FontFamily(Font(R.font.dangrek))
-
-private val Stretch = TextGeometricTransform(scaleX = 1.2f)
+// one variable font, used at the light cut for key names and the bold cut for codes
+val Brand = FontFamily(
+    Font(R.font.nunito, FontWeight.Light),
+    Font(R.font.nunito, FontWeight.Normal),
+    Font(R.font.nunito, FontWeight.Bold),
+)
 
 private val Type = Typography().let {
     it.copy(
-        displayLarge = it.displayLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        displayMedium = it.displayMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        displaySmall = it.displaySmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        headlineLarge = it.headlineLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        headlineMedium = it.headlineMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        headlineSmall = it.headlineSmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        titleLarge = it.titleLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        titleMedium = it.titleMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        titleSmall = it.titleSmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        bodyLarge = it.bodyLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        bodyMedium = it.bodyMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        bodySmall = it.bodySmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        labelLarge = it.labelLarge.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        labelMedium = it.labelMedium.copy(fontFamily = Flex, textGeometricTransform = Stretch),
-        labelSmall = it.labelSmall.copy(fontFamily = Flex, textGeometricTransform = Stretch),
+        displayLarge = it.displayLarge.copy(fontFamily = Brand),
+        displayMedium = it.displayMedium.copy(fontFamily = Brand),
+        displaySmall = it.displaySmall.copy(fontFamily = Brand),
+        headlineLarge = it.headlineLarge.copy(fontFamily = Brand),
+        headlineMedium = it.headlineMedium.copy(fontFamily = Brand),
+        headlineSmall = it.headlineSmall.copy(fontFamily = Brand),
+        titleLarge = it.titleLarge.copy(fontFamily = Brand),
+        titleMedium = it.titleMedium.copy(fontFamily = Brand),
+        titleSmall = it.titleSmall.copy(fontFamily = Brand),
+        bodyLarge = it.bodyLarge.copy(fontFamily = Brand),
+        bodyMedium = it.bodyMedium.copy(fontFamily = Brand),
+        bodySmall = it.bodySmall.copy(fontFamily = Brand),
+        labelLarge = it.labelLarge.copy(fontFamily = Brand),
+        labelMedium = it.labelMedium.copy(fontFamily = Brand),
+        labelSmall = it.labelSmall.copy(fontFamily = Brand),
     )
 }
 

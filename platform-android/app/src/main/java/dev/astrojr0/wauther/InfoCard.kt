@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -126,6 +127,8 @@ fun InfoCard(
                     entry.name,
                     modifier = Modifier.padding(horizontal = 4.dp),
                     color = colors.onSurface,
+                    fontFamily = Brand,
+                    fontWeight = FontWeight.Light,
                     fontSize = 21.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

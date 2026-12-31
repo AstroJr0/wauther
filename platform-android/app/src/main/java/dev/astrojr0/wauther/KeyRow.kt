@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -136,6 +137,8 @@ fun KeyFace(entry: Entry, now: Long, modifier: Modifier = Modifier) {
             Text(
                 entry.name,
                 color = colors.onSurfaceVariant,
+                fontFamily = Brand,
+                fontWeight = FontWeight.Light,
                 fontSize = 16.sp,
                 lineHeight = 20.sp,
                 maxLines = 1,
@@ -145,7 +148,7 @@ fun KeyFace(entry: Entry, now: Long, modifier: Modifier = Modifier) {
             if (entry.valid) {
                 Code(group(entry.code), accent)
             } else {
-                Text("invalid", color = colors.error, fontSize = 24.sp)
+                Text("invalid", color = colors.error, fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 34.sp)
             }
         }
         Pie(
@@ -161,8 +164,8 @@ fun KeyFace(entry: Entry, now: Long, modifier: Modifier = Modifier) {
 private fun Code(text: String, color: Color) {
     Row {
         text.forEach { c ->
-            Box(Modifier.width(if (c == ' ') 11.dp else 18.dp), contentAlignment = Alignment.Center) {
-                if (c != ' ') Text(c.toString(), color = color, fontSize = 26.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+            Box(Modifier.width(if (c == ' ') 15.dp else 24.dp), contentAlignment = Alignment.Center) {
+                if (c != ' ') Text(c.toString(), color = color, fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 34.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
             }
         }
     }
