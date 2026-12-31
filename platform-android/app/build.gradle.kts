@@ -31,7 +31,8 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName(if (keystore != null) "release" else "debug")
+            // without a keystore the APK stays unsigned; F-Droid signs it with its own key
+            signingConfig = if (keystore != null) signingConfigs.getByName("release") else null
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -1,0 +1,1 @@
+Private offline TOTP authenticator with no internet permission.

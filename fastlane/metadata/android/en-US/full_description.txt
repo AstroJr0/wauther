@@ -1,0 +1,12 @@
+WAuther is a simple TOTP authenticator for one-time login codes.
+
+Your keys stay on your device. The app does not ask for the internet permission and cannot send your keys or codes anywhere. It has no accounts, ads or tracking.
+
+Features:
+- Add a key by hand or from an otpauth:// link
+- See the current code and the time left
+- Copy a code with one tap
+- Remove a key and undo the removal
+- Keep the window out of screenshots on Android 14 and newer
+
+The app is open source. The source code is on Codeberg.
